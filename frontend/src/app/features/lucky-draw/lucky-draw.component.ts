@@ -47,6 +47,7 @@ interface DrawHistory {
 }
 
 interface DrawsOverviewResponse {
+  serverDate?: string;
   groups: GroupOption[];
   activeGroup: ActiveDrawGroup | null;
   eligibleSlots: DrawSlot[];
@@ -481,7 +482,7 @@ export class LuckyDrawComponent implements OnInit {
         this.eligibleSlots.set(Array.isArray(res?.eligibleSlots) ? res.eligibleSlots : []);
         this.history.set(Array.isArray(res?.history) ? res.history : []);
         this.scheduledDrawDate.set(res?.activeGroup?.nextDrawDate ?? '');
-        this.serverDate.set(String((res as Record<string, unknown>)['serverDate'] ?? ''));
+        this.serverDate.set(res?.serverDate ?? '');
       },
       error: (err) => {
         this.errorMsg.set(err?.error?.detail ?? 'Failed to load lucky draws from server.');
