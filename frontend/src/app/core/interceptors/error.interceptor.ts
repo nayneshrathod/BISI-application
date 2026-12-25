@@ -12,10 +12,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401) {
+      if (error.status === 401 && !req.url.includes('/auth/login')) {
         auth.logout();
         if (!router.url.includes('/auth/login')) {
-          router.navigate(['/auth/login']);
+          void router.navigate(['/auth/login']);
         }
         notify.error('Session expired', 'Please sign in again.');
       } else if (error.status === 403) {

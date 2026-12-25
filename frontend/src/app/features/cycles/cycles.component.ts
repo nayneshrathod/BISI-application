@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ApiService } from '../../core/services/api.service';
 
 interface CycleRow {
   id: string;
@@ -107,50 +108,30 @@ interface CycleRow {
                 }
               </div>
             </div>
+          } @empty {
+            <p class="text-sm text-slate-500 py-6 text-center">No cycles found.</p>
           }
         </div>
       </section>
     </div>
   `,
 })
-export class CyclesComponent {
+export class CyclesComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
+  private readonly api = inject(ApiService);
   protected readonly isAdmin = computed(() => this.authStore.isAdmin());
-  protected readonly cycles = signal<CycleRow[]>([
-    {
-      id: 'cyc-6',
-      cycleNumber: 6,
-      groupName: 'Diwali Gold BISI 2026',
-      dueDate: '05 Jan 2027',
-      collected: 100000,
-      target: 120000,
-      paidSlots: 10,
-      totalSlots: 12,
-      status: 'OPEN',
-    },
-    {
-      id: 'cyc-7',
-      cycleNumber: 7,
-      groupName: 'Diwali Gold BISI 2026',
-      dueDate: '05 Feb 2027',
-      collected: 0,
-      target: 120000,
-      paidSlots: 0,
-      totalSlots: 12,
-      status: 'UPCOMING',
-    },
-    {
-      id: 'cyc-5',
-      cycleNumber: 5,
-      groupName: 'Diwali Gold BISI 2026',
-      dueDate: '05 Dec 2026',
-      collected: 120000,
-      target: 120000,
-      paidSlots: 12,
-      totalSlots: 12,
-      status: 'CLOSED',
-    },
-  ]);
+  protected readonly cycles = signal<CycleRow[]>([]);
+
+  ngOnInit(): void {
+    this.api.get<CycleRow[]>('/cycles').subscribe({
+      next: (data) => {
+        this.cycles.set(Array.isArray(data) ? data : []);
+      },
+      error: () => {
+        this.cycles.set([]);
+      },
+    });
+  }
 
   protected readonly currentCycle = computed(() =>
     this.cycles().find((c) => c.status === 'OPEN') ?? this.cycles()[0]

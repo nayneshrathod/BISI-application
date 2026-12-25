@@ -2,6 +2,15 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ApiService } from '../../core/services/api.service';
+
+interface DashboardResponse {
+  kpis?: KpiCard[];
+  memberSlots?: MemberSlotItem[];
+  activeGroups?: ActiveGroupSummary[];
+  upcomingDues?: UpcomingDue[];
+  recentActivity?: ActivityItem[];
+}
 
 interface KpiCard {
   label: string;
@@ -322,110 +331,37 @@ interface ActivityItem {
 })
 export class DashboardComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
+  private readonly api = inject(ApiService);
 
   protected readonly isAdmin = computed(() => this.authStore.isAdmin());
   protected readonly isLoading = signal(true);
 
+  protected readonly kpiCards = signal<KpiCard[]>([]);
+  protected readonly memberSlots = signal<MemberSlotItem[]>([]);
+  protected readonly activeGroups = signal<ActiveGroupSummary[]>([]);
+  protected readonly allDues = signal<UpcomingDue[]>([]);
+  protected readonly recentActivity = signal<ActivityItem[]>([]);
+
+  protected readonly visibleDues = computed<UpcomingDue[]>(() => this.allDues());
+
   ngOnInit(): void {
-    setTimeout(() => this.isLoading.set(false), 350);
+    this.api.get<DashboardResponse>('/dashboard').subscribe({
+      next: (data) => {
+        this.kpiCards.set(Array.isArray(data?.kpis) ? data.kpis : []);
+        this.memberSlots.set(Array.isArray(data?.memberSlots) ? data.memberSlots : []);
+        this.activeGroups.set(Array.isArray(data?.activeGroups) ? data.activeGroups : []);
+        this.allDues.set(Array.isArray(data?.upcomingDues) ? data.upcomingDues : []);
+        this.recentActivity.set(Array.isArray(data?.recentActivity) ? data.recentActivity : []);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.kpiCards.set([]);
+        this.memberSlots.set([]);
+        this.activeGroups.set([]);
+        this.allDues.set([]);
+        this.recentActivity.set([]);
+        this.isLoading.set(false);
+      },
+    });
   }
-
-  protected readonly kpiCards = computed<KpiCard[]>(() =>
-    this.isAdmin()
-      ? [
-          { label: 'Active BISI Groups', value: '3', subtext: '37 total active slots', tone: 'indigo' },
-          { label: 'Collected This Month', value: '₹3,85,000', subtext: '86% of ₹4,50,000 target', tone: 'emerald' },
-          { label: 'Pending Dues', value: '₹65,000', subtext: '7 slots awaiting payment', tone: 'amber' },
-          { label: 'Overdue Alerts', value: '2', subtext: 'Grace period exceeded', tone: 'rose' },
-        ]
-      : [
-          { label: 'My Active Slots', value: '2', subtext: 'Across 2 BISI groups', tone: 'indigo' },
-          { label: 'Total Paid So Far', value: '₹1,20,000', subtext: '100% on-time record', tone: 'emerald' },
-          { label: 'Next Installment', value: '₹10,000', subtext: 'Due on 05 Jan 2027', tone: 'amber' },
-          { label: 'Draw Status', value: 'Eligible', subtext: 'Slot #7 in Diwali Gold BISI', tone: 'emerald' },
-        ]
-  );
-
-  protected readonly memberSlots = signal<MemberSlotItem[]>([
-    {
-      id: 'ms-1',
-      groupId: 'grp-1',
-      groupName: 'Diwali Gold BISI 2026',
-      slotLabel: 'Slot #7 • Monthly',
-      installment: 10000,
-      nextDueDate: '05 Jan 2027',
-      paidCycles: 6,
-      totalCycles: 12,
-      drawStatus: 'ELIGIBLE',
-    },
-    {
-      id: 'ms-2',
-      groupId: 'grp-2',
-      groupName: 'Family Savings Circle',
-      slotLabel: 'Slot #3 • Monthly',
-      installment: 20000,
-      nextDueDate: '10 Jan 2027',
-      paidCycles: 3,
-      totalCycles: 10,
-      drawStatus: 'ELIGIBLE',
-    },
-  ]);
-
-  protected readonly activeGroups = signal<ActiveGroupSummary[]>([
-    {
-      id: 'grp-1',
-      name: 'Diwali Gold BISI 2026',
-      cycle: 6,
-      totalCycles: 12,
-      collected: 100000,
-      target: 120000,
-      nextDueDate: '05 Jan 2027',
-      paidCount: 10,
-      totalSlots: 12,
-    },
-    {
-      id: 'grp-2',
-      name: 'Family Savings Circle',
-      cycle: 3,
-      totalCycles: 10,
-      collected: 180000,
-      target: 200000,
-      nextDueDate: '10 Jan 2027',
-      paidCount: 9,
-      totalSlots: 10,
-    },
-    {
-      id: 'grp-3',
-      name: 'Pune Tech Friends BISI',
-      cycle: 9,
-      totalCycles: 15,
-      collected: 105000,
-      target: 130000,
-      nextDueDate: '12 Jan 2027',
-      paidCount: 11,
-      totalSlots: 15,
-    },
-  ]);
-
-  protected readonly allDues = signal<UpcomingDue[]>([
-    { id: 'd-1', memberName: 'Amit Deshmukh', groupName: 'Diwali Gold BISI', amount: 10000, dueDate: '05 Jan', status: 'PENDING' },
-    { id: 'd-2', memberName: 'Priya Joshi', groupName: 'Family Savings Circle', amount: 20000, dueDate: '10 Jan', status: 'PARTIAL' },
-    { id: 'd-3', memberName: 'Rohan Shinde', groupName: 'Pune Tech Friends', amount: 10000, dueDate: '28 Dec', status: 'OVERDUE' },
-  ]);
-
-  protected readonly visibleDues = computed<UpcomingDue[]>(() =>
-    this.isAdmin()
-      ? this.allDues()
-      : [
-          { id: 'md-1', memberName: 'Nano Member (Slot #7)', groupName: 'Diwali Gold BISI', amount: 10000, dueDate: '05 Jan', status: 'PENDING' },
-          { id: 'md-2', memberName: 'Nano Member (Slot #3)', groupName: 'Family Savings Circle', amount: 20000, dueDate: '10 Jan', status: 'PENDING' },
-        ]
-  );
-
-  protected readonly recentActivity = signal<ActivityItem[]>([
-    { id: 'a-1', message: 'Sneha Patil paid ₹10,000 via UPI for Cycle #6 | Collected: 10/12', time: '12m ago', type: 'PAYMENT' },
-    { id: 'a-2', message: 'Lucky Draw #5 completed: Slot #4 (Vikram Sawant) won ₹1,20,000', time: '2d ago', type: 'DRAW' },
-    { id: 'a-3', message: 'Split payout settled: ₹70,000 UPI + ₹50,000 Bank Transfer', time: '2d ago', type: 'PAYOUT' },
-    { id: 'a-4', message: '4-day pre-due WhatsApp reminders queued for 12 members', time: '3d ago', type: 'REMINDER' },
-  ]);
 }

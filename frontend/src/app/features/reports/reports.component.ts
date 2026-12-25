@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
+import { ApiService } from '../../core/services/api.service';
 
 interface AuditEntry {
   id: string;
@@ -37,21 +38,21 @@ interface AuditEntry {
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
             <p class="text-xs font-medium uppercase text-slate-500">Total Collected</p>
-            <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ totalCollected | currency:'INR':'symbol':'1.0-0' }}</p>
+            <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ totalCollected() | currency:'INR':'symbol':'1.0-0' }}</p>
             <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full mt-3 overflow-hidden">
-              <div class="h-full bg-emerald-500 w-[86%]"></div>
+              <div class="h-full bg-emerald-500 transition-all" [style.width.%]="collectionPercent()"></div>
             </div>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
             <p class="text-xs font-medium uppercase text-slate-500">Total Paid Out</p>
-            <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ totalPaidOut | currency:'INR':'symbol':'1.0-0' }}</p>
+            <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ totalPaidOut() | currency:'INR':'symbol':'1.0-0' }}</p>
             <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full mt-3 overflow-hidden">
-              <div class="h-full bg-indigo-500 w-[75%]"></div>
+              <div class="h-full bg-indigo-500 transition-all" [style.width.%]="payoutPercent()"></div>
             </div>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
             <p class="text-xs font-medium uppercase text-slate-500">Cash in Hand / Balance</p>
-            <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ (totalCollected - totalPaidOut) | currency:'INR':'symbol':'1.0-0' }}</p>
+            <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ (totalCollected() - totalPaidOut()) | currency:'INR':'symbol':'1.0-0' }}</p>
             <p class="text-xs text-slate-500 mt-2">Ready for upcoming draw payout</p>
           </div>
         </div>
@@ -94,16 +95,45 @@ interface AuditEntry {
     </div>
   `,
 })
-export class ReportsComponent {
-  protected readonly totalCollected = 1085000;
-  protected readonly totalPaidOut = 960000;
+export class ReportsComponent implements OnInit {
+  private readonly api = inject(ApiService);
 
-  protected readonly auditLogs = signal<AuditEntry[]>([
-    { id: 'au-1', actor: 'Rajesh Kulkarni', action: 'PAYMENT_RECORDED', entity: 'Sneha Patil • ₹10,000 UPI', timestamp: '25 Dec 2026, 10:15 AM' },
-    { id: 'au-2', actor: 'System (secrets.choice)', action: 'DRAW_EXECUTED', entity: 'Diwali Gold BISI • Cycle #5 • Slot #4', timestamp: '06 Dec 2026, 07:30 PM' },
-    { id: 'au-3', actor: 'Rajesh Kulkarni', action: 'PAYOUT_SETTLED', entity: 'Vikram Sawant • ₹1,20,000 Split', timestamp: '06 Dec 2026, 08:10 PM' },
-    { id: 'au-4', actor: 'Rajesh Kulkarni', action: 'SLOT_TRANSFERRED', entity: 'Slot #2: Suresh Kale → Sneha Patil', timestamp: '12 Oct 2026, 03:20 PM' },
-  ]);
+  protected readonly totalCollected = signal(0);
+  protected readonly totalPaidOut = signal(0);
+  protected readonly collectionPercent = signal(0);
+  protected readonly payoutPercent = signal(0);
+  protected readonly auditLogs = signal<AuditEntry[]>([]);
+
+  ngOnInit(): void {
+    this.api.get<Record<string, unknown>>('/reports').subscribe({
+      next: (res) => {
+        this.totalCollected.set(Number(res['totalCollected'] ?? res['total_collected'] ?? 0));
+        this.totalPaidOut.set(Number(res['totalPaidOut'] ?? res['total_paid_out'] ?? 0));
+        this.collectionPercent.set(Number(res['collectionPercent'] ?? 0));
+        this.payoutPercent.set(Number(res['payoutPercent'] ?? 0));
+      },
+      error: () => {},
+    });
+
+    this.api.get<AuditEntry[] | { items?: unknown[]; data?: unknown[]; logs?: unknown[] }>('/audit-logs').subscribe({
+      next: (res) => {
+        const rawList = Array.isArray(res) ? res : (res?.items ?? res?.data ?? res?.logs ?? []);
+        this.auditLogs.set(
+          rawList.map((item) => {
+            const r = item as Record<string, unknown>;
+            return {
+              id: String(r['id'] ?? ''),
+              actor: String(r['actor'] ?? r['actor_name'] ?? 'System'),
+              action: String(r['action'] ?? ''),
+              entity: String(r['entity'] ?? r['details'] ?? ''),
+              timestamp: String(r['timestamp'] ?? r['created_at'] ?? ''),
+            };
+          })
+        );
+      },
+      error: () => {},
+    });
+  }
 
   protected exportCsv(): void {
     const header = 'ID,Actor,Action,Entity,Timestamp\n';

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ApiService } from '../../core/services/api.service';
 
 type LangCode = 'EN' | 'HI' | 'MR';
 
@@ -54,7 +55,7 @@ interface NotificationItem {
             (click)="runSchedulerNow()"
             class="btn-primary text-xs px-4"
           >
-            {{ schedulerRan() ? '✓ Scheduler Triggered' : 'Run Scheduler Now' }}
+            {{ schedulerStatus() || 'Run Scheduler Now' }}
           </button>
         </div>
 
@@ -150,14 +151,15 @@ interface NotificationItem {
     </div>
   `,
 })
-export class NotificationsComponent {
+export class NotificationsComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
+  private readonly api = inject(ApiService);
   protected readonly isAdmin = computed(() => this.authStore.isAdmin());
   protected readonly langs: LangCode[] = ['EN', 'HI', 'MR'];
   protected readonly activeLang = signal<LangCode>('EN');
   protected readonly onlyUnread = signal(false);
   protected readonly copied = signal(false);
-  protected readonly schedulerRan = signal(false);
+  protected readonly schedulerStatus = signal('');
 
   protected readonly schedulerRules = signal([
     { id: 'pre-4', label: 'Pre-Due Reminder (4 Days)', timing: '4 days before cycle due date', enabled: true },
@@ -166,6 +168,60 @@ export class NotificationsComponent {
     { id: 'draw', label: 'Lucky Draw & Payout Alert', timing: 'Instant alert to all group members', enabled: true },
   ]);
 
+  ngOnInit(): void {
+    this.loadNotifications();
+    this.loadTemplates();
+  }
+
+  private loadNotifications(): void {
+    this.api.get<NotificationItem[] | { items?: unknown[]; data?: unknown[]; notifications?: unknown[] }>('/notifications').subscribe({
+      next: (res) => {
+        const rawList = Array.isArray(res) ? res : (res?.items ?? res?.data ?? res?.notifications ?? []);
+        this.notifications.set(
+          rawList.map((item) => {
+            const r = item as Record<string, unknown>;
+            return {
+              id: String(r['id'] ?? ''),
+              title: String(r['title'] ?? 'Notification'),
+              body: String(r['body'] ?? r['message'] ?? ''),
+              time: String(r['time'] ?? r['created_at'] ?? ''),
+              unread: Boolean(r['unread'] ?? !r['is_read']),
+            };
+          })
+        );
+      },
+      error: () => {},
+    });
+  }
+
+  private loadTemplates(): void {
+    this.api.get<Record<string, unknown> | unknown[]>('/templates').subscribe({
+      next: (res) => {
+        if (Array.isArray(res)) {
+          const nextTemplates: Record<LangCode, string> = { ...this.templates() };
+          for (const item of res) {
+            const r = item as Record<string, unknown>;
+            const lang = String(r['lang'] ?? r['language'] ?? r['code'] ?? '').toUpperCase() as LangCode;
+            if (lang === 'EN' || lang === 'HI' || lang === 'MR') {
+              nextTemplates[lang] = String(r['body'] ?? r['template'] ?? r['content'] ?? nextTemplates[lang]);
+            }
+          }
+          this.templates.set(nextTemplates);
+        } else if (res && typeof res === 'object') {
+          const r = res as Record<string, unknown>;
+          const nextTemplates: Record<LangCode, string> = { ...this.templates() };
+          for (const lang of this.langs) {
+            if (typeof r[lang] === 'string') {
+              nextTemplates[lang] = r[lang] as string;
+            }
+          }
+          this.templates.set(nextTemplates);
+        }
+      },
+      error: () => {},
+    });
+  }
+
   protected toggleRule(id: string): void {
     this.schedulerRules.update((rules) =>
       rules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
@@ -173,30 +229,27 @@ export class NotificationsComponent {
   }
 
   protected runSchedulerNow(): void {
-    this.schedulerRan.set(true);
-    this.notifications.update((list) => [
-      {
-        id: `n-${Date.now()}`,
-        title: 'Scheduler Executed',
-        body: 'Sent automatic pre-due & Due+2 grace reminders to pending members.',
-        time: 'Just now',
-        unread: true,
+    this.schedulerStatus.set('Running...');
+    this.api.post<{ notifications_created?: number }>('/notifications/trigger', {}).subscribe({
+      next: (res) => {
+        const count = res?.notifications_created ?? 0;
+        this.schedulerStatus.set(`✓ Sent (${count})`);
+        this.loadNotifications();
+        setTimeout(() => this.schedulerStatus.set(''), 3000);
       },
-      ...list,
-    ]);
-    setTimeout(() => this.schedulerRan.set(false), 2500);
+      error: () => {
+        this.schedulerStatus.set('Failed');
+        setTimeout(() => this.schedulerStatus.set(''), 2500);
+      },
+    });
   }
 
-  protected readonly notifications = signal<NotificationItem[]>([
-    { id: 'n-1', title: 'Payment Received', body: 'Sneha Patil paid ₹10,000 via UPI for Cycle #6 | Collected: 10/12', time: '12m ago', unread: true },
-    { id: 'n-2', title: 'Overdue Alert', body: 'Rohan Shinde (Slot #8) has exceeded the 3-day grace period.', time: '2h ago', unread: true },
-    { id: 'n-3', title: '4-Day Pre-Due Reminder Sent', body: 'Queued WhatsApp reminders for 12 active members.', time: '1d ago', unread: false },
-  ]);
+  protected readonly notifications = signal<NotificationItem[]>([]);
 
   protected readonly templates = signal<Record<LangCode, string>>({
-    EN: 'Hello {{name}}, friendly reminder that your BISI installment of ₹{{amount}} for Cycle #{{cycle}} is due on {{dueDate}}. Thank you!',
-    HI: 'नमस्ते {{name}}, आपकी BISI किस्त ₹{{amount}} (साइकिल #{{cycle}}) की अंतिम तिथि {{dueDate}} है। कृपया समय पर भुगतान करें। धन्यवाद!',
-    MR: 'नमस्कार {{name}}, आपला BISI हप्ता ₹{{amount}} (हप्ता #{{cycle}}) भरण्याची शेवटची तारीख {{dueDate}} आहे. कृपया वेळेवर जमा करा. धन्यवाद!',
+    EN: '',
+    HI: '',
+    MR: '',
   });
 
   protected readonly filteredNotifications = computed(() =>

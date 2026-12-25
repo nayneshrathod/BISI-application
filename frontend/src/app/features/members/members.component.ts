@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../core/services/api.service';
 
 interface MemberSlot {
   id: string;
@@ -298,155 +299,62 @@ interface MemberSlot {
     </div>
   `,
 })
-export class MembersComponent {
-  protected readonly members = signal<MemberSlot[]>([
-    {
-      id: 'm-1',
-      slotNo: 1,
-      memberName: 'Rajesh Kulkarni',
-      phone: '+91 98765 43210',
-      whatsappPhone: '+91 98765 43210',
-      email: 'rajesh.k@bisi.app',
-      address: 'Kothrud, Pune, MH',
-      aadhaarMasked: 'XXXX XXXX 4210',
-      panNo: 'ABCPK1234F',
-      kycStatus: 'VERIFIED',
-      signatureOnFile: true,
-      groupName: 'Diwali Gold BISI',
-      installment: 10000,
-      paidCycles: 6,
-      totalCycles: 12,
-      totalPaid: 60000,
-      pendingAmount: 0,
-      lastPaidDate: '04 Dec 2026',
-      nextDueDate: '05 Jan 2027',
-      daysUntilDue: 11,
-      drawStatus: 'WON',
-      wonCycle: 4,
-      transferHistory: [],
-    },
-    {
-      id: 'm-2',
-      slotNo: 2,
-      memberName: 'Sneha Patil',
-      phone: '+91 98765 43211',
-      whatsappPhone: '+91 98765 43211',
-      email: 'sneha.p@bisi.app',
-      address: 'Baner, Pune, MH',
-      aadhaarMasked: 'XXXX XXXX 8812',
-      panNo: 'DEFPS5678G',
-      kycStatus: 'VERIFIED',
-      signatureOnFile: true,
-      groupName: 'Diwali Gold BISI',
-      installment: 10000,
-      paidCycles: 6,
-      totalCycles: 12,
-      totalPaid: 60000,
-      pendingAmount: 0,
-      lastPaidDate: '05 Dec 2026',
-      nextDueDate: '05 Jan 2027',
-      daysUntilDue: 11,
-      drawStatus: 'ELIGIBLE',
-      transferHistory: ['Transferred from Suresh Kale on 12 Oct 2026'],
-    },
-    {
-      id: 'm-3',
-      slotNo: 3,
-      memberName: 'Amit Deshmukh',
-      phone: '+91 98765 43212',
-      whatsappPhone: '+91 98765 43212',
-      email: 'amit.d@bisi.app',
-      address: 'Wakad, Pune, MH',
-      aadhaarMasked: 'XXXX XXXX 3341',
-      panNo: 'GHIPD9012H',
-      kycStatus: 'PENDING',
-      signatureOnFile: false,
-      groupName: 'Diwali Gold BISI',
-      installment: 10000,
-      paidCycles: 5,
-      totalCycles: 12,
-      totalPaid: 50000,
-      pendingAmount: 10000,
-      lastPaidDate: '05 Nov 2026',
-      nextDueDate: '05 Jan 2027',
-      daysUntilDue: 11,
-      drawStatus: 'ELIGIBLE',
-      transferHistory: [],
-    },
-    {
-      id: 'm-4',
-      slotNo: 5,
-      memberName: 'Priya Joshi',
-      phone: '+91 98765 43214',
-      whatsappPhone: '+91 98765 43214',
-      email: 'priya.j@bisi.app',
-      address: 'Hinjawadi, Pune, MH',
-      aadhaarMasked: 'XXXX XXXX 7765',
-      panNo: 'JKLMJ3456K',
-      kycStatus: 'VERIFIED',
-      signatureOnFile: true,
-      groupName: 'Family Savings Circle',
-      installment: 20000,
-      paidCycles: 2,
-      totalCycles: 10,
-      totalPaid: 40000,
-      pendingAmount: 20000,
-      lastPaidDate: '10 Nov 2026',
-      nextDueDate: '10 Jan 2027',
-      daysUntilDue: 16,
-      drawStatus: 'ELIGIBLE',
-      transferHistory: [],
-    },
-    {
-      id: 'm-5',
-      slotNo: 4,
-      memberName: 'Vikram Sawant',
-      phone: '+91 98765 43215',
-      whatsappPhone: '+91 98765 43215',
-      email: 'vikram.s@bisi.app',
-      address: 'Aundh, Pune, MH',
-      aadhaarMasked: 'XXXX XXXX 5521',
-      panNo: 'NOPQS4321L',
-      kycStatus: 'VERIFIED',
-      signatureOnFile: true,
-      groupName: 'Pune Tech Friends BISI',
-      installment: 10000,
-      paidCycles: 9,
-      totalCycles: 15,
-      totalPaid: 90000,
-      pendingAmount: 0,
-      lastPaidDate: '12 Dec 2026',
-      nextDueDate: '12 Jan 2027',
-      daysUntilDue: 18,
-      drawStatus: 'WON',
-      wonCycle: 5,
-      transferHistory: [],
-    },
-    {
-      id: 'm-6',
-      slotNo: 8,
-      memberName: 'Rohan Shinde',
-      phone: '+91 98765 43216',
-      whatsappPhone: '+91 98765 43216',
-      email: 'rohan.s@bisi.app',
-      address: 'Pimple Saudagar, Pune, MH',
-      aadhaarMasked: 'XXXX XXXX 9981',
-      panNo: 'RSTUV8765M',
-      kycStatus: 'PENDING',
-      signatureOnFile: false,
-      groupName: 'Pune Tech Friends BISI',
-      installment: 10000,
-      paidCycles: 8,
-      totalCycles: 15,
-      totalPaid: 80000,
-      pendingAmount: 10000,
-      lastPaidDate: '12 Nov 2026',
-      nextDueDate: '12 Jan 2027',
-      daysUntilDue: 18,
-      drawStatus: 'ELIGIBLE',
-      transferHistory: [],
-    },
-  ]);
+export class MembersComponent implements OnInit {
+  private readonly api = inject(ApiService);
+
+  protected readonly members = signal<MemberSlot[]>([]);
+  protected readonly loading = signal<boolean>(false);
+  protected readonly error = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.loadSlots();
+  }
+
+  private loadSlots(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.api.get<MemberSlot[] | { items?: unknown[]; data?: unknown[]; slots?: unknown[] }>('/slots').subscribe({
+      next: (res) => {
+        const rawList = Array.isArray(res) ? res : (res?.items ?? res?.data ?? res?.slots ?? []);
+        const mapped: MemberSlot[] = rawList.map((item) => {
+          const r = item as Record<string, unknown>;
+          return {
+            id: String(r['id'] ?? r['slot_id'] ?? ''),
+            slotNo: Number(r['slotNo'] ?? r['slot_no'] ?? 0),
+            memberName: String(r['memberName'] ?? r['member_name'] ?? r['full_name'] ?? 'Unknown Member'),
+            phone: String(r['phone'] ?? r['calling_phone'] ?? ''),
+            whatsappPhone: String(r['whatsappPhone'] ?? r['whatsapp_phone'] ?? r['phone'] ?? ''),
+            email: String(r['email'] ?? ''),
+            address: String(r['address'] ?? ''),
+            aadhaarMasked: String(r['aadhaarMasked'] ?? r['aadhaar_masked'] ?? ''),
+            panNo: String(r['panNo'] ?? r['pan_no'] ?? ''),
+            kycStatus: (String(r['kycStatus'] ?? r['kyc_status'] ?? 'PENDING').toUpperCase() === 'VERIFIED' ? 'VERIFIED' : 'PENDING'),
+            signatureOnFile: Boolean(r['signatureOnFile'] ?? r['signature_on_file'] ?? false),
+            groupName: String(r['groupName'] ?? r['group_name'] ?? 'BISI Group'),
+            installment: Number(r['installment'] ?? r['installment_amount'] ?? 0),
+            paidCycles: Number(r['paidCycles'] ?? r['paid_cycles'] ?? 0),
+            totalCycles: Number(r['totalCycles'] ?? r['total_cycles'] ?? 0),
+            totalPaid: Number(r['totalPaid'] ?? r['total_paid'] ?? 0),
+            pendingAmount: Number(r['pendingAmount'] ?? r['pending_amount'] ?? 0),
+            lastPaidDate: String(r['lastPaidDate'] ?? r['last_paid_date'] ?? '-'),
+            nextDueDate: String(r['nextDueDate'] ?? r['next_due_date'] ?? '-'),
+            daysUntilDue: Number(r['daysUntilDue'] ?? r['days_until_due'] ?? 0),
+            drawStatus: (String(r['drawStatus'] ?? r['draw_status'] ?? 'ELIGIBLE').toUpperCase() === 'WON' ? 'WON' : 'ELIGIBLE'),
+            wonCycle: r['wonCycle'] !== undefined ? Number(r['wonCycle']) : (r['won_cycle'] !== undefined ? Number(r['won_cycle']) : undefined),
+            transferHistory: Array.isArray(r['transferHistory'])
+              ? (r['transferHistory'] as string[])
+              : (Array.isArray(r['transfer_history']) ? (r['transfer_history'] as string[]) : []),
+          };
+        });
+        this.members.set(mapped);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Failed to load member slots.');
+        this.loading.set(false);
+      },
+    });
+  }
 
   protected readonly selectedGroup = signal<string>('All Groups');
   protected readonly searchQuery = signal<string>('');
@@ -496,22 +404,36 @@ export class MembersComponent {
   protected confirmTransfer(): void {
     const target = this.transferTarget();
     if (!target || !this.newOwnerName.trim()) return;
+    const newName = this.newOwnerName.trim();
+    const newPhone = this.newOwnerPhone.trim() || target.phone;
     const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    this.members.update((list) =>
-      list.map((m) =>
-        m.id === target.id
-          ? {
-              ...m,
-              memberName: this.newOwnerName.trim(),
-              phone: this.newOwnerPhone.trim() || m.phone,
-              transferHistory: [
-                `Transferred from ${m.memberName} on ${today}`,
-                ...m.transferHistory,
-              ],
-            }
-          : m
-      )
-    );
-    this.transferTarget.set(null);
+    this.api
+      .post(`/slots/${target.id}/transfer`, {
+        new_member_name: newName,
+        new_phone: newPhone,
+      })
+      .subscribe({
+        next: () => {
+          this.members.update((list) =>
+            list.map((m) =>
+              m.id === target.id
+                ? {
+                    ...m,
+                    memberName: newName,
+                    phone: newPhone,
+                    transferHistory: [
+                      `Transferred from ${m.memberName} on ${today}`,
+                      ...m.transferHistory,
+                    ],
+                  }
+                : m
+            )
+          );
+          this.transferTarget.set(null);
+        },
+        error: () => {
+          this.error.set('Failed to transfer slot.');
+        },
+      });
   }
 }

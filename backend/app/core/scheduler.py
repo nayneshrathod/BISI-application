@@ -10,187 +10,105 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
-from app.models.entities import (
-    BisiGroup,
-    BisiSlot,
-    Cycle,
-    CycleStatus,
-    NotificationChannel,
-    NotificationType,
-    Payment,
-    PaymentStatus,
-)
-from app.services.notification_service import notification_service
+from app.models.entities import BisiGroup, BisiSlot, Cycle, Notification, Payment
 
 logger = logging.getLogger(__name__)
 
 scheduler = AsyncIOScheduler(timezone=settings.SCHEDULER_TIMEZONE)
 
 
-async def _send_cycle_reminders(days_before: int) -> None:
-    """Send pre-due reminders for unpaid slots in cycles due in `days_before` days."""
-    target_date = date.today() + timedelta(days=days_before)
-    notif_type = (
-        NotificationType.REMINDER_4D if days_before == 4 else NotificationType.REMINDER_2D
-    )
-
-    async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select(Cycle)
-            .where(
-                Cycle.due_date == target_date,
-                Cycle.status.in_([CycleStatus.PENDING, CycleStatus.ACTIVE]),
-            )
-            .options(selectinload(Cycle.group))
-        )
-        cycles = result.scalars().all()
-
-        for cycle in cycles:
-            slots_res = await db.execute(
-                select(BisiSlot)
-                .where(BisiSlot.group_id == cycle.group_id, BisiSlot.is_active.is_(True))
-                .options(selectinload(BisiSlot.member))
-            )
-            slots = slots_res.scalars().all()
-
-            paid_res = await db.execute(
-                select(Payment.slot_id).where(
-                    Payment.cycle_id == cycle.id,
-                    Payment.status == PaymentStatus.PAID,
-                )
-            )
-            paid_slot_ids = set(paid_res.scalars().all())
-
-            for slot in slots:
-                if slot.id in paid_slot_ids:
-                    continue
-                member_name = slot.member.full_name if slot.member else f"Slot #{slot.slot_number}"
-                lang = slot.member.preferred_language if slot.member else "en"
-                message = notification_service.format_reminder_message(
-                    member_name=member_name,
-                    group_name=cycle.group.name,
-                    cycle_number=cycle.cycle_number,
-                    amount=float(cycle.group.contribution_amount),
-                    due_date=cycle.due_date.isoformat(),
-                    days_before=days_before,
-                    language=lang,
-                )
-                await notification_service.create_notification(
-                    db=db,
-                    user_id=slot.member_id,
-                    group_id=cycle.group_id,
-                    cycle_id=cycle.id,
-                    title=f"BISI Reminder ({days_before}d left) — Cycle #{cycle.cycle_number}",
-                    message=message,
-                    notification_type=notif_type,
-                    channel=NotificationChannel.IN_APP,
-                )
-        await db.commit()
-    logger.info("Completed %d-day pre-due reminder job for %s", days_before, target_date)
-
-
-async def send_4day_reminders() -> None:
-    await _send_cycle_reminders(days_before=4)
-
-
-async def send_2day_reminders() -> None:
-    await _send_cycle_reminders(days_before=2)
-
-
-async def send_overdue_alerts() -> None:
-    """Send overdue / late alerts for unpaid slots past due_date + grace_period_days."""
+async def run_reminder_cycle(days_list: tuple[int, ...] = (4, 2)) -> int:
+    """Create pre-due reminders for unpaid slots due in `days_list` days and overdue alerts after due_date + grace."""
     today = date.today()
-
+    created = 0
     async with AsyncSessionLocal() as db:
         result = await db.execute(
             select(Cycle)
             .join(BisiGroup, Cycle.group_id == BisiGroup.id)
-            .where(Cycle.status.in_([CycleStatus.PENDING, CycleStatus.ACTIVE]))
+            .where(Cycle.status.in_(["UPCOMING", "OPEN", "PARTIAL"]))
             .options(selectinload(Cycle.group))
         )
         cycles = result.scalars().all()
 
         for cycle in cycles:
-            grace_days = cycle.group.grace_period_days if cycle.group else 0
-            overdue_date = cycle.due_date + timedelta(days=grace_days)
-            if today <= overdue_date:
+            if not cycle.group:
                 continue
-
             slots_res = await db.execute(
                 select(BisiSlot)
-                .where(BisiSlot.group_id == cycle.group_id, BisiSlot.is_active.is_(True))
+                .where(BisiSlot.group_id == cycle.group_id, BisiSlot.status == "ACTIVE")
                 .options(selectinload(BisiSlot.member))
             )
             slots = slots_res.scalars().all()
-
             paid_res = await db.execute(
                 select(Payment.slot_id).where(
-                    Payment.cycle_id == cycle.id,
-                    Payment.status == PaymentStatus.PAID,
+                    Payment.cycle_id == cycle.id, Payment.status == "PAID"
                 )
             )
-            paid_slot_ids = set(paid_res.scalars().all())
+            paid_ids = set(paid_res.scalars().all())
+
+            days_diff = (cycle.due_date - today).days
+            grace_end = cycle.due_date + timedelta(days=cycle.group.grace_period_days)
+
+            event_type: str | None = None
+            title = ""
+            body_suffix = ""
+            if days_diff in days_list:
+                event_type = "PAYMENT_REMINDER"
+                title = f"Payment Reminder ({days_diff}d left) — Cycle #{cycle.cycle_number}"
+                body_suffix = f"is due on {cycle.due_date.isoformat()} ({days_diff} days left)."
+            elif today > grace_end:
+                days_late = (today - cycle.due_date).days
+                event_type = "PAYMENT_OVERDUE"
+                title = f"Overdue Alert — Cycle #{cycle.cycle_number}"
+                body_suffix = f"is overdue by {days_late} day(s) (due {cycle.due_date.isoformat()})."
+
+            if not event_type:
+                continue
 
             for slot in slots:
-                if slot.id in paid_slot_ids:
+                if slot.id in paid_ids:
                     continue
-                member_name = slot.member.full_name if slot.member else f"Slot #{slot.slot_number}"
-                lang = slot.member.preferred_language if slot.member else "en"
-                days_late = (today - cycle.due_date).days
-                message = notification_service.format_overdue_message(
-                    member_name=member_name,
-                    group_name=cycle.group.name,
-                    cycle_number=cycle.cycle_number,
-                    amount=float(cycle.group.contribution_amount),
-                    due_date=cycle.due_date.isoformat(),
-                    days_late=days_late,
-                    language=lang,
+                msg = (
+                    f"Hi {slot.display_name}, your installment of "
+                    f"₹{float(cycle.group.installment_amount):,.0f} for "
+                    f"{cycle.group.name} (Cycle #{cycle.cycle_number}) {body_suffix}"
                 )
-                await notification_service.create_notification(
-                    db=db,
-                    user_id=slot.member_id,
-                    group_id=cycle.group_id,
-                    cycle_id=cycle.id,
-                    title=f"Overdue Alert — Cycle #{cycle.cycle_number}",
-                    message=message,
-                    notification_type=NotificationType.OVERDUE,
-                    channel=NotificationChannel.IN_APP,
+                db.add(
+                    Notification(
+                        user_id=slot.member_id,
+                        group_id=cycle.group_id,
+                        title=title,
+                        message=msg,
+                        channel="IN_APP",
+                        event_type=event_type,
+                        is_read=False,
+                    )
                 )
+                created += 1
+
         await db.commit()
-    logger.info("Completed overdue alert job for %s", today)
+    logger.info("Scheduler run complete: %d notifications created on %s", created, today)
+    return created
 
 
 def start_scheduler() -> None:
     if not settings.SCHEDULER_ENABLED:
         logger.info("Scheduler disabled via settings")
         return
-
     trigger = CronTrigger(
         hour=settings.REMINDER_HOUR,
         minute=settings.REMINDER_MINUTE,
         timezone=settings.SCHEDULER_TIMEZONE,
     )
     scheduler.add_job(
-        send_4day_reminders,
+        run_reminder_cycle,
         trigger=trigger,
-        id="bisi_4day_reminders",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        send_2day_reminders,
-        trigger=trigger,
-        id="bisi_2day_reminders",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        send_overdue_alerts,
-        trigger=trigger,
-        id="bisi_overdue_alerts",
+        id="bisi_daily_reminders",
         replace_existing=True,
     )
     if not scheduler.running:
         scheduler.start()
-    logger.info("APScheduler started with daily BISI reminder & overdue jobs")
+    logger.info("APScheduler started (daily reminders at %02d:%02d %s)", settings.REMINDER_HOUR, settings.REMINDER_MINUTE, settings.SCHEDULER_TIMEZONE)
 
 
 def shutdown_scheduler() -> None:

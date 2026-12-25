@@ -1,8 +1,54 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ApiService } from '../../core/services/api.service';
 
 type DetailTab = 'OVERVIEW' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
+
+interface GroupCycle {
+  no: number;
+  dueDate: string;
+  status: string;
+  paid: number;
+  totalSlots?: number;
+}
+
+interface GroupSlot {
+  no: number;
+  member: string;
+  phone: string;
+  won: boolean;
+}
+
+interface GroupDraw {
+  cycle: number;
+  winner: string;
+  method: string;
+  date: string;
+  amount: number;
+}
+
+interface GroupPayout {
+  id: string;
+  member: string;
+  details: string;
+  status: string;
+}
+
+interface GroupDetailResponse {
+  id?: string;
+  name?: string;
+  installmentAmount?: number;
+  totalSlots?: number;
+  poolAmount?: number;
+  totalCollected?: number;
+  totalPaidOut?: number;
+  eligibleSlotsLeft?: number;
+  cycles?: GroupCycle[];
+  slots?: GroupSlot[];
+  draws?: GroupDraw[];
+  payouts?: GroupPayout[];
+}
 
 @Component({
   selector: 'app-bisi-group-detail',
@@ -16,9 +62,9 @@ type DetailTab = 'OVERVIEW' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
           <a routerLink="/bisi-groups" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">
             ← Back to BISI Groups
           </a>
-          <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">Diwali Gold BISI 2026</h1>
+          <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ groupName() }}</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">
-            Group ID: {{ groupId() }} • ₹10,000/month • 12 Slots • Pool ₹1,20,000
+            Group ID: {{ groupId() }} • {{ installmentAmount() | currency:'INR':'symbol':'1.0-0' }}/month • {{ totalSlots() }} Slots • Pool {{ poolAmount() | currency:'INR':'symbol':'1.0-0' }}
           </p>
         </div>
         <a
@@ -52,36 +98,38 @@ type DetailTab = 'OVERVIEW' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                 <p class="text-xs text-slate-500 dark:text-slate-400">Total Collected (All Cycles)</p>
-                <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ 700000 | currency:'INR':'symbol':'1.0-0' }}</p>
+                <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ totalCollected() | currency:'INR':'symbol':'1.0-0' }}</p>
               </div>
               <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                 <p class="text-xs text-slate-500 dark:text-slate-400">Total Paid Out</p>
-                <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ 600000 | currency:'INR':'symbol':'1.0-0' }}</p>
+                <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ totalPaidOut() | currency:'INR':'symbol':'1.0-0' }}</p>
               </div>
               <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                 <p class="text-xs text-slate-500 dark:text-slate-400">Eligible Draw Slots Left</p>
-                <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">7 / 12</p>
+                <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ eligibleSlotsLeft() }} / {{ totalSlots() }}</p>
               </div>
             </div>
           }
           @case ('CYCLES') {
             <div class="space-y-3">
-              @for (cycle of cycles; track cycle.no) {
+              @for (cycle of cycles(); track cycle.no) {
                 <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                   <div>
                     <p class="font-semibold text-slate-900 dark:text-white">Cycle #{{ cycle.no }}</p>
                     <p class="text-xs text-slate-500 dark:text-slate-400">Due: {{ cycle.dueDate }}</p>
                   </div>
                   <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
-                    {{ cycle.status }} ({{ cycle.paid }}/12)
+                    {{ cycle.status }} ({{ cycle.paid }}/{{ cycle.totalSlots ?? totalSlots() }})
                   </span>
                 </div>
+              } @empty {
+                <p class="text-sm text-slate-500 py-4 text-center">No cycles found for this group.</p>
               }
             </div>
           }
           @case ('MEMBERS') {
             <div class="divide-y divide-slate-200 dark:divide-slate-800">
-              @for (slot of slots; track slot.no) {
+              @for (slot of slots(); track slot.no) {
                 <div class="py-3 flex items-center justify-between">
                   <div>
                     <p class="font-semibold text-slate-900 dark:text-white">Slot #{{ slot.no }} — {{ slot.member }}</p>
@@ -96,33 +144,41 @@ type DetailTab = 'OVERVIEW' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
                     {{ slot.won ? 'Won Draw' : 'Eligible' }}
                   </span>
                 </div>
+              } @empty {
+                <p class="text-sm text-slate-500 py-4 text-center">No member slots found for this group.</p>
               }
             </div>
           }
           @case ('DRAWS') {
             <div class="space-y-3">
-              @for (draw of draws; track draw.cycle) {
+              @for (draw of draws(); track draw.cycle) {
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
                   <div>
                     <p class="font-semibold text-slate-900 dark:text-white">Cycle #{{ draw.cycle }} Winner: {{ draw.winner }}</p>
                     <p class="text-xs text-slate-500 dark:text-slate-400">Method: {{ draw.method }} • {{ draw.date }}</p>
                   </div>
-                  <span class="text-sm font-bold text-indigo-600 dark:text-indigo-400">{{ 120000 | currency:'INR':'symbol':'1.0-0' }}</span>
+                  <span class="text-sm font-bold text-indigo-600 dark:text-indigo-400">{{ draw.amount | currency:'INR':'symbol':'1.0-0' }}</span>
                 </div>
+              } @empty {
+                <p class="text-sm text-slate-500 py-4 text-center">No lucky draws recorded yet.</p>
               }
             </div>
           }
           @case ('PAYOUTS') {
             <div class="space-y-3">
-              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
-                <div>
-                  <p class="font-semibold text-slate-900 dark:text-white">Vikram Sawant (Slot #4)</p>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">UPI ₹70,000 + Bank Transfer ₹50,000 • UTR: HDFCR20261220</p>
+              @for (payout of payouts(); track payout.id) {
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
+                  <div>
+                    <p class="font-semibold text-slate-900 dark:text-white">{{ payout.member }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ payout.details }}</p>
+                  </div>
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                    {{ payout.status }}
+                  </span>
                 </div>
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
-                  SETTLED
-                </span>
-              </div>
+              } @empty {
+                <p class="text-sm text-slate-500 py-4 text-center">No payouts recorded yet.</p>
+              }
             </div>
           }
         }
@@ -130,10 +186,19 @@ type DetailTab = 'OVERVIEW' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
     </div>
   `,
 })
-export class BisiGroupDetailComponent {
+export class BisiGroupDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  protected readonly groupId = signal(this.route.snapshot.paramMap.get('id') ?? 'grp-1');
+  private readonly api = inject(ApiService);
+
+  protected readonly groupId = signal(this.route.snapshot.paramMap.get('id') ?? '');
   protected readonly activeTab = signal<DetailTab>('OVERVIEW');
+  protected readonly groupName = signal('BISI Group');
+  protected readonly installmentAmount = signal(0);
+  protected readonly totalSlots = signal(0);
+  protected readonly poolAmount = signal(0);
+  protected readonly totalCollected = signal(0);
+  protected readonly totalPaidOut = signal(0);
+  protected readonly eligibleSlotsLeft = signal(0);
 
   protected readonly tabs: { key: DetailTab; label: string }[] = [
     { key: 'OVERVIEW', label: 'Overview' },
@@ -143,21 +208,36 @@ export class BisiGroupDetailComponent {
     { key: 'PAYOUTS', label: 'Payouts' },
   ];
 
-  protected readonly cycles = [
-    { no: 6, dueDate: '05 Jan 2027', status: 'OPEN', paid: 10 },
-    { no: 5, dueDate: '05 Dec 2026', status: 'CLOSED', paid: 12 },
-    { no: 4, dueDate: '05 Nov 2026', status: 'CLOSED', paid: 12 },
-  ];
+  protected readonly cycles = signal<GroupCycle[]>([]);
+  protected readonly slots = signal<GroupSlot[]>([]);
+  protected readonly draws = signal<GroupDraw[]>([]);
+  protected readonly payouts = signal<GroupPayout[]>([]);
 
-  protected readonly slots = [
-    { no: 1, member: 'Rajesh Kulkarni', phone: '+91 98765 43210', won: true },
-    { no: 2, member: 'Sneha Patil', phone: '+91 98765 43211', won: false },
-    { no: 3, member: 'Amit Deshmukh', phone: '+91 98765 43212', won: false },
-    { no: 4, member: 'Vikram Sawant', phone: '+91 98765 43213', won: true },
-  ];
-
-  protected readonly draws = [
-    { cycle: 5, winner: 'Vikram Sawant (Slot #4)', method: 'IN_APP_RANDOM', date: '06 Dec 2026' },
-    { cycle: 4, winner: 'Rajesh Kulkarni (Slot #1)', method: 'MANUAL_OFFLINE', date: '06 Nov 2026' },
-  ];
+  ngOnInit(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (!id) return;
+    this.groupId.set(id);
+    this.api.get<GroupDetailResponse>(`/groups/${id}`).subscribe({
+      next: (data) => {
+        if (!data) return;
+        this.groupName.set(data.name ?? 'BISI Group');
+        this.installmentAmount.set(data.installmentAmount ?? 0);
+        this.totalSlots.set(data.totalSlots ?? 0);
+        this.poolAmount.set(data.poolAmount ?? 0);
+        this.totalCollected.set(data.totalCollected ?? 0);
+        this.totalPaidOut.set(data.totalPaidOut ?? 0);
+        this.eligibleSlotsLeft.set(data.eligibleSlotsLeft ?? 0);
+        this.cycles.set(Array.isArray(data.cycles) ? data.cycles : []);
+        this.slots.set(Array.isArray(data.slots) ? data.slots : []);
+        this.draws.set(Array.isArray(data.draws) ? data.draws : []);
+        this.payouts.set(Array.isArray(data.payouts) ? data.payouts : []);
+      },
+      error: () => {
+        this.cycles.set([]);
+        this.slots.set([]);
+        this.draws.set([]);
+        this.payouts.set([]);
+      },
+    });
+  }
 }

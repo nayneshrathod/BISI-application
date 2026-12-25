@@ -10,7 +10,6 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
-    Enum as SAEnum,
     ForeignKey,
     Integer,
     Numeric,
@@ -34,58 +33,46 @@ class GroupStatus(str, enum.Enum):
     DRAFT = "DRAFT"
     ACTIVE = "ACTIVE"
     COMPLETED = "COMPLETED"
-    CANCELLED = "CANCELLED"
+    ARCHIVED = "ARCHIVED"
 
 
 class CycleStatus(str, enum.Enum):
-    PENDING = "PENDING"
-    ACTIVE = "ACTIVE"
-    DRAWN = "DRAWN"
-    PAID_OUT = "PAID_OUT"
+    UPCOMING = "UPCOMING"
+    OPEN = "OPEN"
+    PARTIAL = "PARTIAL"
+    COLLECTED = "COLLECTED"
+    DRAW_DONE = "DRAW_DONE"
     CLOSED = "CLOSED"
 
 
-class PaymentMethod(str, enum.Enum):
-    CASH = "CASH"
+class PaymentMode(str, enum.Enum):
     UPI = "UPI"
+    CASH = "CASH"
     BANK_TRANSFER = "BANK_TRANSFER"
-    OTHER = "OTHER"
 
 
 class PaymentStatus(str, enum.Enum):
     PENDING = "PENDING"
-    PAID = "PAID"
     PARTIAL = "PARTIAL"
+    PAID = "PAID"
     LATE = "LATE"
-    FAILED = "FAILED"
-    REFUNDED = "REFUNDED"
 
 
-class DrawMethod(str, enum.Enum):
+class DrawType(str, enum.Enum):
     IN_APP_RANDOM = "IN_APP_RANDOM"
     MANUAL_OFFLINE = "MANUAL_OFFLINE"
 
 
 class PayoutStatus(str, enum.Enum):
     PENDING = "PENDING"
-    COMPLETED = "COMPLETED"
     PARTIAL = "PARTIAL"
-
-
-class NotificationType(str, enum.Enum):
-    PAYMENT_RECEIVED = "PAYMENT_RECEIVED"
-    REMINDER_4D = "REMINDER_4D"
-    REMINDER_2D = "REMINDER_2D"
-    OVERDUE = "OVERDUE"
-    DRAW_RESULT = "DRAW_RESULT"
-    PAYOUT_COMPLETED = "PAYOUT_COMPLETED"
-    GENERAL = "GENERAL"
+    SETTLED = "SETTLED"
 
 
 class NotificationChannel(str, enum.Enum):
     IN_APP = "IN_APP"
     WHATSAPP = "WHATSAPP"
-    PUSH = "PUSH"
+    WEB_PUSH = "WEB_PUSH"
 
 
 class TimestampMixin:
@@ -106,23 +93,16 @@ class User(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    phone: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
-    email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[UserRole] = mapped_column(
-        SAEnum(UserRole, name="user_role"), default=UserRole.MEMBER, nullable=False
-    )
-    preferred_language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    email: Mapped[str | None] = mapped_column(String(180), unique=True, nullable=True)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(String(20), default="MEMBER", nullable=False)
+    preferred_lang: Mapped[str] = mapped_column(String(5), default="EN", nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     slots: Mapped[list[BisiSlot]] = relationship("BisiSlot", back_populates="member")
-    notifications: Mapped[list[Notification]] = relationship(
-        "Notification", back_populates="user"
-    )
-    push_subscriptions: Mapped[list[PushSubscription]] = relationship(
-        "PushSubscription", back_populates="user"
-    )
 
 
 class BisiGroup(Base, TimestampMixin):
@@ -133,23 +113,21 @@ class BisiGroup(Base, TimestampMixin):
     )
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    organizer_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    total_members: Mapped[int] = mapped_column(Integer, nullable=False)
-    contribution_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    commission_percent: Mapped[Decimal] = mapped_column(
-        Numeric(5, 2), default=Decimal("0.00"), nullable=False
-    )
+    installment_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     frequency: Mapped[str] = mapped_column(String(20), default="MONTHLY", nullable=False)
+    total_slots: Mapped[int] = mapped_column(Integer, nullable=False)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
-    due_day: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
     grace_period_days: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
     late_fee_amount: Mapped[Decimal] = mapped_column(
         Numeric(10, 2), default=Decimal("0.00"), nullable=False
     )
-    status: Mapped[GroupStatus] = mapped_column(
-        SAEnum(GroupStatus, name="group_status"), default=GroupStatus.ACTIVE, nullable=False
+    commission_percent: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), default=Decimal("0.00"), nullable=False
+    )
+    whatsapp_group_link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
     slots: Mapped[list[BisiSlot]] = relationship(
@@ -162,9 +140,7 @@ class BisiGroup(Base, TimestampMixin):
 
 class BisiSlot(Base, TimestampMixin):
     __tablename__ = "bisi_slots"
-    __table_args__ = (
-        UniqueConstraint("group_id", "slot_number", name="uq_group_slot_number"),
-    )
+    __table_args__ = (UniqueConstraint("group_id", "slot_number"),)
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -172,13 +148,14 @@ class BisiSlot(Base, TimestampMixin):
     group_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("bisi_groups.id", ondelete="CASCADE"), nullable=False
     )
-    member_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
     slot_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    member_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    display_name: Mapped[str] = mapped_column(String(150), nullable=False)
     has_won: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     won_cycle_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False)
 
     group: Mapped[BisiGroup] = relationship("BisiGroup", back_populates="slots")
     member: Mapped[User] = relationship("User", back_populates="slots")
@@ -194,25 +171,26 @@ class SlotTransfer(Base):
         UUID(as_uuid=True), ForeignKey("bisi_slots.id", ondelete="CASCADE"), nullable=False
     )
     from_member_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     to_member_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    transfer_date: Mapped[date] = mapped_column(
+        Date, server_default=func.current_date(), nullable=False
     )
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    transferred_by: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    transferred_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    transferred_at: Mapped[datetime] = mapped_column(
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 
 class Cycle(Base, TimestampMixin):
     __tablename__ = "cycles"
-    __table_args__ = (
-        UniqueConstraint("group_id", "cycle_number", name="uq_group_cycle_number"),
-    )
+    __table_args__ = (UniqueConstraint("group_id", "cycle_number"),)
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -222,29 +200,29 @@ class Cycle(Base, TimestampMixin):
     )
     cycle_number: Mapped[int] = mapped_column(Integer, nullable=False)
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
-    pool_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    status: Mapped[CycleStatus] = mapped_column(
-        SAEnum(CycleStatus, name="cycle_status"), default=CycleStatus.ACTIVE, nullable=False
+    total_due: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2), default=Decimal("0.00"), nullable=False
     )
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    total_collected: Mapped[Decimal] = mapped_column(
+        Numeric(14, 2), default=Decimal("0.00"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(20), default="UPCOMING", nullable=False)
 
     group: Mapped[BisiGroup] = relationship("BisiGroup", back_populates="cycles")
     payments: Mapped[list[Payment]] = relationship(
         "Payment", back_populates="cycle", cascade="all, delete-orphan"
     )
-    lucky_draw: Mapped[LuckyDraw | None] = relationship(
-        "LuckyDraw", back_populates="cycle", uselist=False
+    draw: Mapped[LuckyDraw | None] = relationship(
+        "LuckyDraw", back_populates="cycle", uselist=False, cascade="all, delete-orphan"
     )
     payout: Mapped[Payout | None] = relationship(
-        "Payout", back_populates="cycle", uselist=False
+        "Payout", back_populates="cycle", uselist=False, cascade="all, delete-orphan"
     )
 
 
 class Payment(Base, TimestampMixin):
     __tablename__ = "payments"
-    __table_args__ = (
-        UniqueConstraint("cycle_id", "slot_id", name="uq_cycle_slot_payment"),
-    )
+    __table_args__ = (UniqueConstraint("cycle_id", "slot_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -253,34 +231,30 @@ class Payment(Base, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("cycles.id", ondelete="CASCADE"), nullable=False
     )
     slot_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("bisi_slots.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("bisi_slots.id", ondelete="RESTRICT"), nullable=False
     )
     member_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
-    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    amount_due: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    amount_paid: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=Decimal("0.00"), nullable=False
+    )
     late_fee: Mapped[Decimal] = mapped_column(
         Numeric(10, 2), default=Decimal("0.00"), nullable=False
     )
-    method: Mapped[PaymentMethod] = mapped_column(
-        SAEnum(PaymentMethod, name="payment_method"),
-        default=PaymentMethod.UPI,
-        nullable=False,
-    )
-    status: Mapped[PaymentStatus] = mapped_column(
-        SAEnum(PaymentStatus, name="payment_status"),
-        default=PaymentStatus.PAID,
-        nullable=False,
-    )
-    reference_no: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    payment_mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    utr_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    receipt_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    recorded_by: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     cycle: Mapped[Cycle] = relationship("Cycle", back_populates="payments")
-    slot: Mapped[BisiSlot] = relationship("BisiSlot")
+    slot: Mapped[BisiSlot] = relationship("BisiSlot", foreign_keys=[slot_id])
     member: Mapped[User] = relationship("User", foreign_keys=[member_id])
 
 
@@ -290,6 +264,9 @@ class LuckyDraw(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bisi_groups.id", ondelete="CASCADE"), nullable=False
+    )
     cycle_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("cycles.id", ondelete="CASCADE"),
@@ -297,27 +274,23 @@ class LuckyDraw(Base, TimestampMixin):
         nullable=False,
     )
     winning_slot_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("bisi_slots.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("bisi_slots.id", ondelete="RESTRICT"), nullable=False
     )
-    winning_member_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    method: Mapped[DrawMethod] = mapped_column(
-        SAEnum(DrawMethod, name="draw_method"), nullable=False
-    )
-    eligible_slot_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
-    seed_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    drawn_by: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    draw_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    random_seed: Mapped[str | None] = mapped_column(Text, nullable=True)
+    eligible_slot_ids: Mapped[list[Any]] = mapped_column(JSONB, default=list, nullable=False)
+    photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    drawn_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     drawn_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    cycle: Mapped[Cycle] = relationship("Cycle", back_populates="lucky_draw")
-    winning_slot: Mapped[BisiSlot] = relationship("BisiSlot")
-    winning_member: Mapped[User] = relationship("User", foreign_keys=[winning_member_id])
+    group: Mapped[BisiGroup] = relationship("BisiGroup", foreign_keys=[group_id])
+    cycle: Mapped[Cycle] = relationship("Cycle", back_populates="draw")
+    winning_slot: Mapped[BisiSlot] = relationship("BisiSlot", foreign_keys=[winning_slot_id])
 
 
 class Payout(Base, TimestampMixin):
@@ -326,23 +299,26 @@ class Payout(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bisi_groups.id", ondelete="CASCADE"), nullable=False
+    )
     cycle_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("cycles.id", ondelete="CASCADE"),
         unique=True,
         nullable=False,
     )
-    winner_slot_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("bisi_slots.id"), nullable=False
+    winning_slot_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bisi_slots.id", ondelete="RESTRICT"), nullable=False
     )
     winner_member_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
-    total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    total_pot: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     commission_amount: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), default=Decimal("0.00"), nullable=False
     )
-    net_payout_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    net_payout: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     cash_amount: Mapped[Decimal] = mapped_column(
         Numeric(14, 2), default=Decimal("0.00"), nullable=False
     )
@@ -352,22 +328,31 @@ class Payout(Base, TimestampMixin):
     bank_amount: Mapped[Decimal] = mapped_column(
         Numeric(14, 2), default=Decimal("0.00"), nullable=False
     )
-    reference_no: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    status: Mapped[PayoutStatus] = mapped_column(
-        SAEnum(PayoutStatus, name="payout_status"),
-        default=PayoutStatus.COMPLETED,
-        nullable=False,
-    )
-    paid_by: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    paid_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
+    utr_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)
+    disbursed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    group: Mapped[BisiGroup] = relationship("BisiGroup", foreign_keys=[group_id])
     cycle: Mapped[Cycle] = relationship("Cycle", back_populates="payout")
+    winning_slot: Mapped[BisiSlot] = relationship("BisiSlot", foreign_keys=[winning_slot_id])
     winner_member: Mapped[User] = relationship("User", foreign_keys=[winner_member_id])
+
+
+class NotificationTemplate(Base, TimestampMixin):
+    __tablename__ = "notification_templates"
+    __table_args__ = (UniqueConstraint("event_type", "language"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    language: Mapped[str] = mapped_column(String(5), nullable=False)
+    template_body: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
 class Notification(Base):
@@ -382,44 +367,15 @@ class Notification(Base):
     group_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("bisi_groups.id", ondelete="SET NULL"), nullable=True
     )
-    cycle_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("cycles.id", ondelete="SET NULL"), nullable=True
-    )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
-    whatsapp_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    notification_type: Mapped[NotificationType] = mapped_column(
-        SAEnum(NotificationType, name="notification_type"),
-        default=NotificationType.GENERAL,
-        nullable=False,
-    )
-    channel: Mapped[NotificationChannel] = mapped_column(
-        SAEnum(NotificationChannel, name="notification_channel"),
-        default=NotificationChannel.IN_APP,
-        nullable=False,
-    )
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    sent_at: Mapped[datetime] = mapped_column(
+    whatsapp_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-
-    user: Mapped[User] = relationship("User", back_populates="notifications")
-
-
-class NotificationTemplate(Base, TimestampMixin):
-    __tablename__ = "notification_templates"
-    __table_args__ = (
-        UniqueConstraint("code", "language", name="uq_template_code_lang"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    code: Mapped[str] = mapped_column(String(80), nullable=False)
-    language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
 class AuditLog(Base):
@@ -428,13 +384,14 @@ class AuditLog(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+    entity_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    action: Mapped[str] = mapped_column(String(20), nullable=False)
+    old_values: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    new_values: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    performed_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    action: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    entity_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
-    entity_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -450,11 +407,8 @@ class PushSubscription(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     endpoint: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
-    p256dh: Mapped[str] = mapped_column(String(255), nullable=False)
-    auth: Mapped[str] = mapped_column(String(255), nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-
-    user: Mapped[User] = relationship("User", back_populates="push_subscriptions")
