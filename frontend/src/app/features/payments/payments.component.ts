@@ -3,6 +3,7 @@ import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ApiService } from '../../core/services/api.service';
+import { AutoAnimateDirective } from '../../shared/directives/auto-animate.directive';
 
 type PaymentStatus = 'PAID' | 'PARTIAL' | 'PENDING' | 'OVERDUE';
 type PaymentMode = 'UPI' | 'CASH' | 'BANK_TRANSFER';
@@ -40,7 +41,7 @@ interface SlotOption {
 @Component({
   selector: 'app-payments',
   standalone: true,
-  imports: [CurrencyPipe, FormsModule],
+  imports: [CurrencyPipe, FormsModule, AutoAnimateDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="h-[calc(100vh-72px)] flex flex-col gap-4 p-4 sm:p-6 max-w-7xl mx-auto overflow-hidden">
@@ -127,7 +128,7 @@ interface SlotOption {
                 <th class="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[var(--border-color)]">
+            <tbody [appAutoAnimate] class="divide-y divide-[var(--border-color)]">
               @for (p of filteredPayments(); track p.id) {
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                   <td class="px-4 py-3 font-medium text-slate-900 dark:text-white">

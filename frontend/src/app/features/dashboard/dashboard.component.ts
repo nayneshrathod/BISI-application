@@ -3,6 +3,7 @@ import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ApiService } from '../../core/services/api.service';
+import { AutoAnimateDirective } from '../../shared/directives/auto-animate.directive';
 
 interface DashboardResponse {
   kpis?: KpiCard[];
@@ -62,7 +63,7 @@ interface ActivityItem {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, RouterLink],
+  imports: [CurrencyPipe, RouterLink, AutoAnimateDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
@@ -220,7 +221,7 @@ interface ActivityItem {
               </div>
             }
 
-            <div class="space-y-4 max-h-[420px] overflow-y-auto pr-1">
+            <div [appAutoAnimate] class="space-y-4 max-h-[420px] overflow-y-auto pr-1">
               @for (group of activeGroups(); track group.id) {
                 <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
                   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
@@ -267,7 +268,7 @@ interface ActivityItem {
                 Calendar
               </a>
             </div>
-            <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+            <div [appAutoAnimate] class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
               @for (due of visibleDues(); track due.id) {
                 <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
                   <div class="min-w-0">
