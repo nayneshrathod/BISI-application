@@ -94,13 +94,19 @@ async def list_payouts(
     # Pending winners/eligible members per group for Admin recorder
     pending_winners = []
     if current_user.role == "ADMIN" and g_map:
+        paid_slot_ids = {p.winning_slot_id for p in payout_rows}
         slots = (
             await db.execute(
                 select(BisiSlot)
-                .where(BisiSlot.group_id.in_(list(g_map.keys())), BisiSlot.status == "ACTIVE")
+                .where(
+                    BisiSlot.group_id.in_(list(g_map.keys())),
+                    BisiSlot.status == "ACTIVE",
+                    BisiSlot.has_won.is_(False),
+                )
                 .order_by(BisiSlot.slot_number.asc())
             )
         ).scalars().all()
+        slots = [s for s in slots if s.id not in paid_slot_ids]
         payments = (
             await db.execute(
                 select(Payment).options(selectinload(Payment.cycle)).order_by(Payment.paid_at.desc().nulls_last())

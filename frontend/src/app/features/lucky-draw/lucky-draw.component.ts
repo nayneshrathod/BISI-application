@@ -96,7 +96,7 @@ interface DrawsOverviewResponse {
           </div>
           <div class="card-surface p-4">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Completed</p>
-            <p class="text-2xl font-bold text-teal-700 dark:text-teal-400 mt-1">{{ history().length }}</p>
+            <p class="text-2xl font-bold text-[#047857] dark:text-[#059669] mt-1">{{ history().length }}</p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ overallProgress() }}% done</p>
           </div>
           <div class="card-surface p-4">
@@ -116,43 +116,24 @@ interface DrawsOverviewResponse {
           </div>
         </div>
 
-        <!-- Draw Date Gate & Admin Override Banner -->
-        <div class="card-surface p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <!-- Read-Only Next Draw Date Banner -->
+        <div class="card-surface p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Scheduled Draw Date @if (ag.nextCycleNo) { (Cycle #{{ ag.nextCycleNo }}) }
+              Next Draw Date @if (ag.nextCycleNo) { (Cycle #{{ ag.nextCycleNo }}) }
             </p>
             <p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
               {{ scheduledDrawDate() || '—' }}
-              <span
-                class="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full"
-                [class]="canRunDraw()
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'"
-              >
-                {{ canRunDraw() ? 'Draw Enabled' : 'Locked until draw date' }}
-              </span>
             </p>
           </div>
-          @if (isAdmin()) {
-            <div class="flex flex-wrap items-center gap-3">
-              <input
-                type="date"
-                [ngModel]="scheduledDrawDate()"
-                (ngModelChange)="scheduledDrawDate.set($event)"
-                class="input-field !w-auto text-sm"
-              />
-              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  [ngModel]="manualOverride()"
-                  (ngModelChange)="manualOverride.set($event)"
-                  class="w-4 h-4 accent-teal-600"
-                />
-                Manual Override (Enable Early)
-              </label>
-            </div>
-          }
+          <span
+            class="text-xs font-semibold px-3 py-1 rounded-full self-start sm:self-auto"
+            [class]="canRunDraw()
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+              : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'"
+          >
+            {{ canRunDraw() ? 'Draw Enabled' : 'Locked until draw date' }}
+          </span>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -200,7 +181,7 @@ interface DrawsOverviewResponse {
                 type="button"
                 (click)="runRandomDraw()"
                 [disabled]="spinning() || eligibleSlots().length === 0 || !canRunDraw() || !ag.nextCycleId"
-                class="w-full max-w-xs min-h-[48px] rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold shadow-md transition-colors"
+                class="w-full max-w-xs min-h-[48px] rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white font-semibold shadow-md transition-colors"
               >
                 {{ spinning() ? 'Selecting Winner...' : canRunDraw() ? '🎲 Run Fair Random Draw' : '🔒 Locked Until Draw Date' }}
               </button>
@@ -263,7 +244,7 @@ interface DrawsOverviewResponse {
                     </div>
                     <div class="p-2 rounded-lg bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/70">
                       <p class="text-slate-500 dark:text-slate-400">Done</p>
-                      <p class="text-base font-bold text-teal-700 dark:text-teal-400">{{ history().length }}</p>
+                      <p class="text-base font-bold text-[#047857] dark:text-[#059669]">{{ history().length }}</p>
                     </div>
                     <div class="p-2 rounded-lg bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/70">
                       <p class="text-slate-500 dark:text-slate-400">Remaining</p>
@@ -290,7 +271,7 @@ interface DrawsOverviewResponse {
                   <button
                     type="submit"
                     [disabled]="!manualSlotId || !offlineDrawAllowed() || saving()"
-                    class="w-full min-h-[44px] rounded-xl border border-teal-600 text-teal-700 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    class="w-full min-h-[44px] rounded-xl border border-[#059669] text-[#047857] dark:text-[#059669] hover:bg-teal-50 dark:hover:bg-teal-950/40 font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
                     {{ offlineDrawAllowed() ? (saving() ? 'Saving...' : 'Save Offline Winner') : '🔒 All Expected Draws Completed' }}
                   </button>

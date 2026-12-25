@@ -43,8 +43,8 @@ interface SlotOption {
   imports: [CurrencyPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="h-[calc(100vh-72px)] flex flex-col gap-4 p-4 sm:p-6 max-w-7xl mx-auto overflow-hidden">
+      <div class="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Payments Ledger</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">
@@ -55,7 +55,7 @@ interface SlotOption {
           <button
             type="button"
             (click)="openDrawer()"
-            class="min-h-[44px] px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+            class="btn-primary"
           >
             + Record Payment
           </button>
@@ -68,8 +68,22 @@ interface SlotOption {
         </div>
       }
 
-      <!-- Filters -->
-      <div class="flex flex-wrap gap-3 card-surface p-4">
+      <!-- Filters: Group, Cycle, Status, Mode, Search -->
+      <div class="shrink-0 card-surface p-4 flex flex-wrap items-center gap-3">
+        <select [ngModel]="groupFilter()" (ngModelChange)="onGroupFilterChange($event)" class="input-field !w-auto min-w-[180px]">
+          <option value="ALL">All Groups</option>
+          @for (g of groupOptions(); track g) {
+            <option [value]="g">{{ g }}</option>
+          }
+        </select>
+
+        <select [ngModel]="cycleFilter()" (ngModelChange)="cycleFilter.set($event)" class="input-field !w-auto min-w-[130px]">
+          <option value="ALL">All Cycles</option>
+          @for (c of cycleOptions(); track c) {
+            <option [value]="c">Cycle #{{ c }}</option>
+          }
+        </select>
+
         <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" class="input-field !w-auto">
           <option value="ALL">All Statuses</option>
           <option value="PAID">Paid</option>
@@ -84,13 +98,26 @@ interface SlotOption {
           <option value="CASH">Cash</option>
           <option value="BANK_TRANSFER">Bank Transfer</option>
         </select>
+
+        <input
+          type="search"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          placeholder="Search member or ref..."
+          class="input-field !w-auto flex-1 min-w-[170px]"
+        />
+
+        <div class="ml-auto flex items-center gap-3 text-xs font-medium text-[var(--text-secondary)]">
+          <span>{{ filteredPayments().length }} records</span>
+          <span class="font-mono font-bold text-[var(--accent)]">{{ filteredTotal() | currency:'INR':'symbol':'1.0-0' }}</span>
+        </div>
       </div>
 
-      <!-- Ledger Table -->
-      <div class="card-surface overflow-hidden">
-        <div class="overflow-x-auto">
+      <!-- Ledger Table (Fills remaining viewport height, sticky header) -->
+      <div class="card-surface flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div class="flex-1 min-h-0 overflow-auto">
           <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 dark:bg-slate-800/70 text-xs uppercase text-slate-500 dark:text-slate-400">
+            <thead class="bg-[var(--bg-muted)] text-xs uppercase text-[var(--text-muted)] sticky top-0 z-10">
               <tr>
                 <th class="px-4 py-3">Member</th>
                 <th class="px-4 py-3">Group / Cycle</th>
@@ -100,7 +127,7 @@ interface SlotOption {
                 <th class="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody class="divide-y divide-[var(--border-color)]">
               @for (p of filteredPayments(); track p.id) {
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                   <td class="px-4 py-3 font-medium text-slate-900 dark:text-white">
@@ -254,8 +281,11 @@ export class PaymentsComponent implements OnInit {
   protected readonly errorMsg = signal('');
   protected readonly saving = signal(false);
 
+  protected readonly groupFilter = signal<string>('ALL');
+  protected readonly cycleFilter = signal<string>('ALL');
   protected readonly statusFilter = signal<string>('ALL');
   protected readonly modeFilter = signal<string>('ALL');
+  protected readonly searchTerm = signal<string>('');
   protected readonly drawerOpen = signal(false);
   protected readonly selectedReceipt = signal<PaymentRecord | null>(null);
 
@@ -265,19 +295,52 @@ export class PaymentsComponent implements OnInit {
   protected newMode: PaymentMode = 'UPI';
   protected newRef = '';
 
+  protected readonly groupOptions = computed(() =>
+    Array.from(new Set(this.payments().map((p) => p.groupName).filter(Boolean))).sort()
+  );
+
+  protected readonly cycleOptions = computed(() => {
+    const gf = this.groupFilter();
+    const nums = this.payments()
+      .filter((p) => gf === 'ALL' || p.groupName === gf)
+      .map((p) => String(p.cycleNo));
+    return Array.from(new Set(nums)).sort((a, b) => Number(a) - Number(b));
+  });
+
   protected readonly cycleSlots = computed(() => {
     const cycle = this.cycles().find((c) => c.id === this.selectedCycleId());
     if (!cycle) return [];
     return this.slots().filter((s) => s.group_id === cycle.groupId);
   });
 
-  protected readonly filteredPayments = computed(() =>
-    this.payments().filter((p) => {
-      const s = this.statusFilter();
-      const m = this.modeFilter();
-      return (s === 'ALL' || p.status === s) && (m === 'ALL' || p.mode === m);
-    })
+  protected readonly filteredPayments = computed(() => {
+    const g = this.groupFilter();
+    const c = this.cycleFilter();
+    const s = this.statusFilter();
+    const m = this.modeFilter();
+    const q = this.searchTerm().trim().toLowerCase();
+    return this.payments().filter((p) => {
+      const matchG = g === 'ALL' || p.groupName === g;
+      const matchC = c === 'ALL' || String(p.cycleNo) === c;
+      const matchS = s === 'ALL' || p.status === s;
+      const matchM = m === 'ALL' || p.mode === m;
+      const matchQ =
+        !q ||
+        p.memberName.toLowerCase().includes(q) ||
+        p.groupName.toLowerCase().includes(q) ||
+        (p.reference || '').toLowerCase().includes(q);
+      return matchG && matchC && matchS && matchM && matchQ;
+    });
+  });
+
+  protected readonly filteredTotal = computed(() =>
+    this.filteredPayments().reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
   );
+
+  protected onGroupFilterChange(value: string): void {
+    this.groupFilter.set(value);
+    this.cycleFilter.set('ALL');
+  }
 
   ngOnInit(): void {
     this.loadPayments();

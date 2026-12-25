@@ -3,7 +3,7 @@ import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 
-type DetailTab = 'OVERVIEW' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
+type DetailTab = 'OVERVIEW' | 'TRANSACTIONS' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
 
 interface GroupCycle {
   no: number;
@@ -35,6 +35,20 @@ interface GroupPayout {
   status: string;
 }
 
+interface GroupTransaction {
+  cycleNumber: number;
+  dueDate: string;
+  slotNumber: number;
+  memberName: string;
+  amountDue: number;
+  amountPaid: number;
+  lateFee: number;
+  paymentMode: string;
+  utrReference: string;
+  status: string;
+  paidAt: string;
+}
+
 interface GroupDetailResponse {
   id?: string;
   name?: string;
@@ -59,32 +73,41 @@ interface GroupDetailResponse {
     <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <a routerLink="/bisi-groups" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">
+          <a routerLink="/bisi-groups" class="text-sm font-medium text-[var(--accent)] hover:underline">
             ← Back to BISI Groups
           </a>
-          <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ groupName() }}</h1>
-          <p class="text-sm text-slate-500 dark:text-slate-400">
-            Group ID: {{ groupId() }} • {{ installmentAmount() | currency:'INR':'symbol':'1.0-0' }}/month • {{ totalSlots() }} Slots • Pool {{ poolAmount() | currency:'INR':'symbol':'1.0-0' }}
+          <h1 class="text-2xl font-bold text-[var(--text-primary)] mt-1">{{ groupName() }}</h1>
+          <p class="text-sm text-[var(--text-secondary)]">
+            Group ID: <span class="font-mono text-xs">{{ groupId() }}</span> • {{ installmentAmount() | currency:'INR':'symbol':'1.0-0' }}/cycle • {{ totalSlots() }} Slots • Pool {{ poolAmount() | currency:'INR':'symbol':'1.0-0' }}
           </p>
         </div>
-        <a
-          routerLink="/lucky-draw"
-          class="min-h-[44px] inline-flex items-center px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
-        >
-          Run Lucky Draw
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            (click)="printGroupPdf()"
+            class="btn-secondary"
+          >
+            Print Group PDF
+          </button>
+          <a
+            routerLink="/lucky-draw"
+            class="btn-primary"
+          >
+            Run Lucky Draw
+          </a>
+        </div>
       </div>
 
       <!-- Tabs -->
-      <div class="flex overflow-x-auto gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div class="flex overflow-x-auto gap-2 border-b border-[var(--border-color)] pb-2">
         @for (tab of tabs; track tab.key) {
           <button
             type="button"
             (click)="activeTab.set(tab.key)"
-            class="min-h-[44px] px-4 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors"
+            class="min-h-[40px] px-4 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
             [class]="activeTab() === tab.key
-              ? 'bg-indigo-600 text-white'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
+              ? 'bg-[var(--accent)] text-white'
+              : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           >
             {{ tab.label }}
           </button>
@@ -92,92 +115,141 @@ interface GroupDetailResponse {
       </div>
 
       <!-- Tab Content -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+      <div class="card-surface p-5">
         @switch (activeTab()) {
           @case ('OVERVIEW') {
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Total Collected (All Cycles)</p>
-                <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ totalCollected() | currency:'INR':'symbol':'1.0-0' }}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)]">
+                <p class="text-xs font-medium text-[var(--text-muted)]">Total Collected (All Cycles)</p>
+                <p class="text-2xl font-bold font-mono text-[var(--success)] mt-1">{{ totalCollected() | currency:'INR':'symbol':'1.0-0' }}</p>
               </div>
-              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Total Paid Out</p>
-                <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">{{ totalPaidOut() | currency:'INR':'symbol':'1.0-0' }}</p>
+              <div class="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)]">
+                <p class="text-xs font-medium text-[var(--text-muted)]">Total Paid Out</p>
+                <p class="text-2xl font-bold font-mono text-[var(--info)] mt-1">{{ totalPaidOut() | currency:'INR':'symbol':'1.0-0' }}</p>
               </div>
-              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Eligible Draw Slots Left</p>
-                <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ eligibleSlotsLeft() }} / {{ totalSlots() }}</p>
+              <div class="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)]">
+                <p class="text-xs font-medium text-[var(--text-muted)]">Eligible Draw Slots Left</p>
+                <p class="text-2xl font-bold font-mono text-[var(--warning)] mt-1">{{ eligibleSlotsLeft() }} / {{ totalSlots() }}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)]">
+                <p class="text-xs font-medium text-[var(--text-muted)]">Transactions Recorded</p>
+                <p class="text-2xl font-bold font-mono text-[var(--text-primary)] mt-1">{{ transactions().length }}</p>
               </div>
             </div>
           }
+          @case ('TRANSACTIONS') {
+            <div class="max-h-[460px] overflow-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-[var(--bg-muted)] text-xs uppercase text-[var(--text-muted)] sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2.5">Cycle</th>
+                    <th class="px-3 py-2.5">Slot / Member</th>
+                    <th class="px-3 py-2.5 text-right">Due</th>
+                    <th class="px-3 py-2.5 text-right">Paid</th>
+                    <th class="px-3 py-2.5">Mode</th>
+                    <th class="px-3 py-2.5">UTR / Ref</th>
+                    <th class="px-3 py-2.5">Status</th>
+                    <th class="px-3 py-2.5">Paid Date</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border-color)]">
+                  @for (t of transactions(); track t.cycleNumber + '-' + t.slotNumber) {
+                    <tr class="hover:bg-[var(--bg-muted)]/60">
+                      <td class="px-3 py-2.5 font-mono text-xs text-[var(--text-secondary)]">C#{{ t.cycleNumber }}</td>
+                      <td class="px-3 py-2.5">
+                        <span class="font-medium text-[var(--text-primary)]">{{ t.memberName }}</span>
+                        <span class="block text-xs text-[var(--text-muted)]">Slot #{{ t.slotNumber }}</span>
+                      </td>
+                      <td class="px-3 py-2.5 text-right font-mono text-xs text-[var(--text-secondary)]">{{ t.amountDue | currency:'INR':'symbol':'1.0-0' }}</td>
+                      <td class="px-3 py-2.5 text-right font-mono font-semibold text-[var(--success)]">{{ t.amountPaid | currency:'INR':'symbol':'1.0-0' }}</td>
+                      <td class="px-3 py-2.5 text-xs text-[var(--text-secondary)]">{{ t.paymentMode }}</td>
+                      <td class="px-3 py-2.5 font-mono text-xs text-[var(--text-muted)]">{{ t.utrReference }}</td>
+                      <td class="px-3 py-2.5">
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                          {{ t.status }}
+                        </span>
+                      </td>
+                      <td class="px-3 py-2.5 text-xs text-[var(--text-muted)]">{{ t.paidAt }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="8" class="px-3 py-8 text-center text-sm text-[var(--text-muted)]">
+                        No payment transactions recorded for this group yet.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
           @case ('CYCLES') {
-            <div class="space-y-3">
+            <div class="space-y-3 max-h-[460px] overflow-y-auto">
               @for (cycle of cycles(); track cycle.no) {
-                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)]">
                   <div>
-                    <p class="font-semibold text-slate-900 dark:text-white">Cycle #{{ cycle.no }}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Due: {{ cycle.dueDate }}</p>
+                    <p class="font-semibold text-[var(--text-primary)]">Cycle #{{ cycle.no }}</p>
+                    <p class="text-xs text-[var(--text-muted)]">Due: {{ cycle.dueDate }}</p>
                   </div>
-                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                     {{ cycle.status }} ({{ cycle.paid }}/{{ cycle.totalSlots ?? totalSlots() }})
                   </span>
                 </div>
               } @empty {
-                <p class="text-sm text-slate-500 py-4 text-center">No cycles found for this group.</p>
+                <p class="text-sm text-[var(--text-muted)] py-4 text-center">No cycles found for this group.</p>
               }
             </div>
           }
           @case ('MEMBERS') {
-            <div class="divide-y divide-slate-200 dark:divide-slate-800">
+            <div class="divide-y divide-[var(--border-color)] max-h-[460px] overflow-y-auto">
               @for (slot of slots(); track slot.no) {
                 <div class="py-3 flex items-center justify-between">
                   <div>
-                    <p class="font-semibold text-slate-900 dark:text-white">Slot #{{ slot.no }} — {{ slot.member }}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ slot.phone }}</p>
+                    <p class="font-semibold text-[var(--text-primary)]">Slot #{{ slot.no }} — {{ slot.member }}</p>
+                    <p class="text-xs text-[var(--text-muted)]">{{ slot.phone }}</p>
                   </div>
                   <span
                     class="text-xs font-semibold px-2.5 py-1 rounded-full"
                     [class]="slot.won
-                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'
-                      : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'"
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'"
                   >
                     {{ slot.won ? 'Won Draw' : 'Eligible' }}
                   </span>
                 </div>
               } @empty {
-                <p class="text-sm text-slate-500 py-4 text-center">No member slots found for this group.</p>
+                <p class="text-sm text-[var(--text-muted)] py-4 text-center">No member slots found for this group.</p>
               }
             </div>
           }
           @case ('DRAWS') {
-            <div class="space-y-3">
+            <div class="space-y-3 max-h-[460px] overflow-y-auto">
               @for (draw of draws(); track draw.cycle) {
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
+                <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] flex items-center justify-between">
                   <div>
-                    <p class="font-semibold text-slate-900 dark:text-white">Cycle #{{ draw.cycle }} Winner: {{ draw.winner }}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Method: {{ draw.method }} • {{ draw.date }}</p>
+                    <p class="font-semibold text-[var(--text-primary)]">Cycle #{{ draw.cycle }} Winner: {{ draw.winner }}</p>
+                    <p class="text-xs text-[var(--text-muted)]">Method: {{ draw.method }} • {{ draw.date }}</p>
                   </div>
-                  <span class="text-sm font-bold text-indigo-600 dark:text-indigo-400">{{ draw.amount | currency:'INR':'symbol':'1.0-0' }}</span>
+                  <span class="text-sm font-bold font-mono text-[var(--info)]">{{ draw.amount | currency:'INR':'symbol':'1.0-0' }}</span>
                 </div>
               } @empty {
-                <p class="text-sm text-slate-500 py-4 text-center">No lucky draws recorded yet.</p>
+                <p class="text-sm text-[var(--text-muted)] py-4 text-center">No lucky draws recorded yet.</p>
               }
             </div>
           }
           @case ('PAYOUTS') {
-            <div class="space-y-3">
+            <div class="space-y-3 max-h-[460px] overflow-y-auto">
               @for (payout of payouts(); track payout.id) {
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
+                <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] flex items-center justify-between">
                   <div>
-                    <p class="font-semibold text-slate-900 dark:text-white">{{ payout.member }}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ payout.details }}</p>
+                    <p class="font-semibold text-[var(--text-primary)]">{{ payout.member }}</p>
+                    <p class="text-xs text-[var(--text-muted)]">{{ payout.details }}</p>
                   </div>
-                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                     {{ payout.status }}
                   </span>
                 </div>
               } @empty {
-                <p class="text-sm text-slate-500 py-4 text-center">No payouts recorded yet.</p>
+                <p class="text-sm text-[var(--text-muted)] py-4 text-center">No payouts recorded yet.</p>
               }
             </div>
           }
@@ -202,6 +274,7 @@ export class BisiGroupDetailComponent implements OnInit {
 
   protected readonly tabs: { key: DetailTab; label: string }[] = [
     { key: 'OVERVIEW', label: 'Overview' },
+    { key: 'TRANSACTIONS', label: 'Transactions' },
     { key: 'CYCLES', label: 'Cycles' },
     { key: 'MEMBERS', label: 'Members / Slots' },
     { key: 'DRAWS', label: 'Draws' },
@@ -212,11 +285,14 @@ export class BisiGroupDetailComponent implements OnInit {
   protected readonly slots = signal<GroupSlot[]>([]);
   protected readonly draws = signal<GroupDraw[]>([]);
   protected readonly payouts = signal<GroupPayout[]>([]);
+  protected readonly transactions = signal<GroupTransaction[]>([]);
+  private fullReport: Record<string, unknown> | null = null;
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
     this.groupId.set(id);
+
     this.api.get<GroupDetailResponse>(`/groups/${id}`).subscribe({
       next: (data) => {
         if (!data) return;
@@ -239,5 +315,109 @@ export class BisiGroupDetailComponent implements OnInit {
         this.payouts.set([]);
       },
     });
+
+    this.api.get<Record<string, unknown>>(`/reports/groups/${id}`).subscribe({
+      next: (res) => {
+        this.fullReport = res;
+        if (Array.isArray(res['transactions'])) {
+          this.transactions.set(res['transactions'] as GroupTransaction[]);
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  private fmtInr(val: number): string {
+    return '₹' + Math.round(Number(val) || 0).toLocaleString('en-IN');
+  }
+
+  protected printGroupPdf(): void {
+    const id = this.groupId();
+    if (!id) return;
+    if (this.fullReport) {
+      this.renderGroupPdf(this.fullReport);
+      return;
+    }
+    this.api.get<Record<string, unknown>>(`/reports/groups/${id}`).subscribe({
+      next: (res) => {
+        this.fullReport = res;
+        this.renderGroupPdf(res);
+      },
+      error: () => alert('Failed to load group report for printing.'),
+    });
+  }
+
+  private renderGroupPdf(res: Record<string, unknown>): void {
+    const win = window.open('', '_blank', 'width=980,height=780');
+    if (!win) {
+      alert('Please allow popups to open the printable A4 PDF view.');
+      return;
+    }
+    const g = (res['group'] ?? {}) as Record<string, unknown>;
+    const s = (res['summary'] ?? {}) as Record<string, unknown>;
+    const members = (res['members'] ?? []) as Array<Record<string, unknown>>;
+    const txs = (res['transactions'] ?? []) as Array<Record<string, unknown>>;
+    const draws = (res['draws'] ?? []) as Array<Record<string, unknown>>;
+    const payouts = (res['payouts'] ?? []) as Array<Record<string, unknown>>;
+    const stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+    const membersHtml = members
+      .map((m) => `<tr><td class="num">#${m['slotNumber']}</td><td><strong>${m['memberName']}</strong></td><td>${m['phone']}</td><td>${m['hasWon'] ? 'WON' : 'ELIGIBLE'}</td><td class="num">${m['cyclesPaid']}</td><td class="num">${this.fmtInr(Number(m['totalDue']))}</td><td class="num" style="color:#059669">${this.fmtInr(Number(m['totalPaid']))}</td><td class="num" style="color:#d97706">${this.fmtInr(Number(m['totalPending']))}</td></tr>`)
+      .join('');
+    const txHtml = txs
+      .map((t) => `<tr><td class="num">C#${t['cycleNumber']}</td><td>${t['dueDate']}</td><td class="num">#${t['slotNumber']}</td><td>${t['memberName']}</td><td class="num">${this.fmtInr(Number(t['amountDue']))}</td><td class="num">${this.fmtInr(Number(t['amountPaid']))}</td><td>${t['paymentMode']}</td><td style="font-family:monospace;font-size:9px">${t['utrReference']}</td><td>${t['status']}</td><td>${t['paidAt']}</td></tr>`)
+      .join('');
+    const drawsHtml = draws
+      .map((d) => `<tr><td class="num">Cycle #${d['cycleNumber']}</td><td class="num">Slot #${d['slotNumber']}</td><td><strong>${d['winnerName']}</strong></td><td>${d['drawType']}</td><td>${d['drawnAt']}</td></tr>`)
+      .join('');
+    const payoutsHtml = payouts
+      .map((p) => `<tr><td class="num">C#${p['cycleNumber']}</td><td><strong>${p['winnerName']}</strong></td><td class="num">${this.fmtInr(Number(p['cashAmount']))}</td><td class="num">${this.fmtInr(Number(p['upiAmount']))}</td><td class="num">${this.fmtInr(Number(p['bankAmount']))}</td><td class="num"><strong>${this.fmtInr(Number(p['netPayout']))}</strong></td><td style="font-family:monospace;font-size:9px">${p['utrReference']}</td><td>${p['disbursedAt']}</td></tr>`)
+      .join('');
+
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${g['name'] ?? 'Group Report'} — BISI Manager</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #0f172a; background: #f1f5f9; padding: 20px; font-size: 11px; }
+  .toolbar { max-width: 210mm; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: center; }
+  .toolbar button { background: #059669; color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .sheet { max-width: 210mm; margin: 0 auto; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(15,23,42,.12); }
+  .banner { background: linear-gradient(135deg,#059669,#047857); color: #fff; padding: 18px 22px; display: flex; justify-content: space-between; }
+  .banner h1 { margin: 0 0 4px; font-size: 19px; }
+  .content { padding: 18px 22px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
+  .kpi .l { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+  .kpi .v { font-family: monospace; font-size: 15px; font-weight: 700; margin-top: 3px; }
+  h2 { font-size: 12px; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #059669; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 8px; }
+  th { background: #f1f5f9; text-align: left; padding: 5px 6px; font-size: 9px; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; }
+  td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .num { text-align: right; font-family: monospace; }
+  @media print { body { background: #fff; padding: 0; } .toolbar { display: none !important; } .sheet { box-shadow: none; max-width: none; } }
+</style></head><body>
+  <div class="toolbar"><span style="font-weight:600">A4 Group Report Preview</span><button onclick="window.print()">Print / Save as PDF</button></div>
+  <div class="sheet">
+    <div class="banner"><div><h1>${g['name'] ?? 'BISI Group'}</h1><div>${g['frequency']} • ${g['totalSlots']} slots • ${this.fmtInr(Number(g['installmentAmount'] ?? 0))}/slot • Started ${g['startDate']}</div></div><div style="text-align:right;font-size:10px"><strong>BISI Manager</strong><br>Generated: ${stamp}</div></div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="l">Collected</div><div class="v" style="color:#059669">${this.fmtInr(Number(s['totalCollected'] ?? 0))}</div></div>
+        <div class="kpi"><div class="l">Paid Out</div><div class="v" style="color:#0284c7">${this.fmtInr(Number(s['totalPaidOut'] ?? 0))}</div></div>
+        <div class="kpi"><div class="l">Pending</div><div class="v" style="color:#d97706">${this.fmtInr(Number(s['totalPending'] ?? 0))}</div></div>
+        <div class="kpi"><div class="l">Balance</div><div class="v">${this.fmtInr(Number(s['balance'] ?? 0))}</div></div>
+      </div>
+      <h2>Members &amp; Slots (${members.length})</h2>
+      <table><thead><tr><th class="num">Slot</th><th>Member</th><th>Phone</th><th>Draw</th><th class="num">Paid Cyc</th><th class="num">Due</th><th class="num">Paid</th><th class="num">Pending</th></tr></thead><tbody>${membersHtml || '<tr><td colspan="8">No members.</td></tr>'}</tbody></table>
+      <h2>Lucky Draw Winners (${draws.length})</h2>
+      <table><thead><tr><th class="num">Cycle</th><th class="num">Slot</th><th>Winner</th><th>Type</th><th>Date</th></tr></thead><tbody>${drawsHtml || '<tr><td colspan="5">No draws yet.</td></tr>'}</tbody></table>
+      <h2>Winner Payouts (${payouts.length})</h2>
+      <table><thead><tr><th class="num">Cycle</th><th>Winner</th><th class="num">Cash</th><th class="num">UPI</th><th class="num">Bank</th><th class="num">Net</th><th>UTR</th><th>Date</th></tr></thead><tbody>${payoutsHtml || '<tr><td colspan="8">No payouts yet.</td></tr>'}</tbody></table>
+      <h2>All Cycle Transactions (${txs.length})</h2>
+      <table><thead><tr><th class="num">Cyc</th><th>Due</th><th class="num">Slot</th><th>Member</th><th class="num">Due ₹</th><th class="num">Paid ₹</th><th>Mode</th><th>UTR</th><th>Status</th><th>Paid Date</th></tr></thead><tbody>${txHtml || '<tr><td colspan="10">No transactions yet.</td></tr>'}</tbody></table>
+    </div>
+  </div>
+</body></html>`);
+    win.document.close();
   }
 }

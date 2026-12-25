@@ -100,6 +100,13 @@ class User(Base, TimestampMixin):
     role: Mapped[str] = mapped_column(String(20), default="MEMBER", nullable=False)
     preferred_lang: Mapped[str] = mapped_column(String(5), default="EN", nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    whatsapp_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    aadhaar_no: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    pan_no: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    declaration_accepted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    signature_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    signature_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     slots: Mapped[list[BisiSlot]] = relationship("BisiSlot", back_populates="member")

@@ -55,11 +55,18 @@ interface PayoutsOverviewResponse {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Split Payouts</h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">
-          Select a BISI group and member, verify live payment status, and record split Cash/UPI/Bank payouts.
-        </p>
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Split Payouts</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            Select a BISI group and member, verify live payment status, and record split Cash/UPI/Bank payouts.
+          </p>
+        </div>
+        @if (isAdmin()) {
+          <button type="button" (click)="formOpen.set(true)" class="btn-primary px-5">
+            + Record Split Payout
+          </button>
+        }
       </div>
 
       @if (errorMsg()) {
@@ -100,10 +107,14 @@ interface PayoutsOverviewResponse {
         </div>
       </div>
 
-      <!-- Split Payout Recorder (Admin Only) -->
-      @if (isAdmin()) {
-        <section class="card-surface p-5 space-y-4">
-          <h2 class="text-base font-bold text-slate-900 dark:text-white">Record Split Payout</h2>
+      <!-- Split Payout Recorder Modal (Admin Only) -->
+      @if (isAdmin() && formOpen()) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div class="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Record Split Payout</h2>
+              <button type="button" (click)="formOpen.set(false)" class="text-slate-500 hover:text-slate-900 dark:hover:text-white px-2">✕</button>
+            </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -168,52 +179,60 @@ interface PayoutsOverviewResponse {
             </div>
           }
 
-          <form (ngSubmit)="savePayout()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Cash (₹)</label>
-              <input [ngModel]="cashAmount()" (ngModelChange)="cashAmount.set(+$event || 0)" name="cash" type="number" min="0" class="input-field" />
+          <form (ngSubmit)="savePayout()" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Cash (₹)</label>
+                <input [ngModel]="cashAmount()" (ngModelChange)="cashAmount.set(+$event || 0)" name="cash" type="number" min="0" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">UPI (₹)</label>
+                <input [ngModel]="upiAmount()" (ngModelChange)="upiAmount.set(+$event || 0)" name="upi" type="number" min="0" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bank Transfer (₹)</label>
+                <input [ngModel]="bankAmount()" (ngModelChange)="bankAmount.set(+$event || 0)" name="bank" type="number" min="0" class="input-field" />
+              </div>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">UPI (₹)</label>
-              <input [ngModel]="upiAmount()" (ngModelChange)="upiAmount.set(+$event || 0)" name="upi" type="number" min="0" class="input-field" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">UTR / Reference</label>
+                <input [(ngModel)]="utr" name="utr" placeholder="Transaction reference" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notes</label>
+                <input [(ngModel)]="notes" name="notes" placeholder="Disbursement notes" class="input-field" />
+              </div>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Bank Transfer (₹)</label>
-              <input [ngModel]="bankAmount()" (ngModelChange)="bankAmount.set(+$event || 0)" name="bank" type="number" min="0" class="input-field" />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">UTR / Reference</label>
-              <input [(ngModel)]="utr" name="utr" placeholder="Transaction reference" class="input-field" />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Notes</label>
-              <input [(ngModel)]="notes" name="notes" placeholder="Disbursement notes" class="input-field" />
-            </div>
-            <div class="flex items-end">
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700/80">
+              <button type="button" (click)="formOpen.set(false)" class="btn-secondary px-6">
+                Cancel
+              </button>
               <button
                 type="submit"
                 [disabled]="!selectedWinner() || isOverPot() || saving()"
-                class="w-full min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold transition-colors"
+                class="btn-primary px-6 whitespace-nowrap"
               >
                 {{ saving() ? 'Saving...' : 'Save Payout' }}
               </button>
             </div>
           </form>
-        </section>
+          </div>
+        </div>
       }
 
-      <!-- Payout Ledger (Clickable Read-Only) -->
+      <!-- Payout Ledger (Clickable Read-Only, Bounded Scroll) -->
       <section class="card-surface p-5">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-base font-bold text-slate-900 dark:text-white">Payout Ledger</h2>
           <span class="text-xs text-slate-500 dark:text-slate-400">Click any row to view read-only details</span>
         </div>
-        <div class="space-y-3">
+        <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
           @for (p of payouts(); track p.id) {
             <button
               type="button"
               (click)="viewTarget.set(p)"
-              class="w-full text-left p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 hover:border-teal-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 transition-colors"
+              class="w-full text-left p-4 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] hover:border-[var(--accent)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 transition-colors"
             >
               <div>
                 <p class="font-semibold text-slate-900 dark:text-white">
@@ -227,7 +246,7 @@ interface PayoutsOverviewResponse {
                 </p>
               </div>
               <div class="flex items-center gap-2 self-start sm:self-auto">
-                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300">
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#047857]/15 text-[#047857] dark:bg-[#047857]/30 dark:text-pink-200">
                   {{ p.status }}
                 </span>
                 <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
@@ -244,7 +263,7 @@ interface PayoutsOverviewResponse {
       <!-- Read-Only Payout Details Modal -->
       @if (viewTarget(); as v) {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div class="w-full max-w-md card-surface p-6 shadow-2xl space-y-4">
+          <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4">
             <div class="flex items-start justify-between">
               <div>
                 <h2 class="text-lg font-bold text-slate-900 dark:text-white">{{ v.winnerName }}</h2>
@@ -319,6 +338,7 @@ export class PayoutsComponent implements OnInit {
   protected readonly remaining = computed(() => this.targetPool() - this.splitTotal());
   protected readonly isOverPot = computed(() => this.targetPool() > 0 && this.splitTotal() > this.targetPool());
   protected readonly viewTarget = signal<PayoutRecord | null>(null);
+  protected readonly formOpen = signal(false);
 
   ngOnInit(): void {
     this.loadPayouts();
@@ -379,6 +399,7 @@ export class PayoutsComponent implements OnInit {
           this.bankAmount.set(0);
           this.utr = '';
           this.notes = '';
+          this.formOpen.set(false);
           this.loadPayouts();
         },
         error: (err) => {

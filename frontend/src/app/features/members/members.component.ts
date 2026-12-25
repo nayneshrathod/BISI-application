@@ -10,6 +10,7 @@ interface MemberSlot {
   phone: string;
   whatsappPhone: string;
   email: string;
+  avatarUrl: string | null;
   address: string;
   aadhaarMasked: string;
   panNo: string;
@@ -52,7 +53,7 @@ interface MemberSlot {
               (click)="selectedGroup.set(g)"
               class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-colors border"
               [class]="selectedGroup() === g
-                ? 'bg-teal-600 text-white border-teal-600'
+                ? 'bg-[#059669] text-white border-[#059669]'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-teal-500'"
             >
               {{ g }}
@@ -68,11 +69,11 @@ interface MemberSlot {
         />
       </div>
 
-      <!-- Members Table (Clickable Rows) -->
+      <!-- Members Table (Clickable Rows, Sticky Header, Bounded Scroll) -->
       <div class="card-surface overflow-hidden">
-        <div class="overflow-x-auto">
+        <div class="overflow-auto max-h-[520px]">
           <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 dark:bg-slate-800/70 text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+            <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th class="px-4 py-3 font-semibold">Member</th>
                 <th class="px-4 py-3 font-semibold">BISI Group</th>
@@ -92,8 +93,19 @@ interface MemberSlot {
                   class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                 >
                   <td class="px-4 py-3">
-                    <p class="font-semibold text-slate-900 dark:text-white">{{ m.memberName }}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ m.phone }}</p>
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-xs font-bold overflow-hidden shrink-0 border border-teal-200 dark:border-teal-800">
+                        @if (m.avatarUrl) {
+                          <img [src]="m.avatarUrl" [alt]="m.memberName" class="w-full h-full object-cover" />
+                        } @else {
+                          {{ m.memberName.slice(0, 2).toUpperCase() }}
+                        }
+                      </div>
+                      <div>
+                        <p class="font-semibold text-slate-900 dark:text-white">{{ m.memberName }}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ m.phone }}</p>
+                      </div>
+                    </div>
                   </td>
                   <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ m.groupName }}</td>
                   <td class="px-4 py-3">
@@ -167,9 +179,18 @@ interface MemberSlot {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div class="w-full max-w-md card-surface p-6 shadow-2xl space-y-4">
             <div class="flex items-start justify-between">
-              <div>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">{{ d.memberName }}</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">{{ d.phone }} • {{ d.groupName }} (Slot #{{ d.slotNo }})</p>
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-sm font-bold overflow-hidden shrink-0 border border-teal-200 dark:border-teal-800">
+                  @if (d.avatarUrl) {
+                    <img [src]="d.avatarUrl" [alt]="d.memberName" class="w-full h-full object-cover" />
+                  } @else {
+                    {{ d.memberName.slice(0, 2).toUpperCase() }}
+                  }
+                </div>
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900 dark:text-white">{{ d.memberName }}</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">{{ d.phone }} • {{ d.groupName }} (Slot #{{ d.slotNo }})</p>
+                </div>
               </div>
               <button
                 type="button"
@@ -287,7 +308,7 @@ interface MemberSlot {
                 </button>
                 <button
                   type="submit"
-                  class="flex-1 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+                  class="flex-1 min-h-[44px] rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold"
                 >
                   Confirm Transfer
                 </button>
@@ -325,6 +346,7 @@ export class MembersComponent implements OnInit {
             phone: String(r['phone'] ?? r['calling_phone'] ?? ''),
             whatsappPhone: String(r['whatsappPhone'] ?? r['whatsapp_phone'] ?? r['phone'] ?? ''),
             email: String(r['email'] ?? ''),
+            avatarUrl: r['avatarUrl'] ? String(r['avatarUrl']) : (r['avatar_url'] ? String(r['avatar_url']) : null),
             address: String(r['address'] ?? ''),
             aadhaarMasked: String(r['aadhaarMasked'] ?? r['aadhaar_masked'] ?? ''),
             panNo: String(r['panNo'] ?? r['pan_no'] ?? ''),

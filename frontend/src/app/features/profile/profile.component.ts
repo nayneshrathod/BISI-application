@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ApiService } from '../../core/services/api.service';
@@ -29,7 +29,7 @@ import { ApiService } from '../../core/services/api.service';
             class="min-h-[42px] px-4 rounded-xl text-sm font-semibold transition-colors"
             [class]="isEditing()
               ? 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-              : 'bg-teal-600 hover:bg-teal-700 text-white'"
+              : 'bg-[#059669] hover:bg-[#047857] text-white'"
           >
             {{ isEditing() ? 'Cancel Edit' : '✎ Edit Profile' }}
           </button>
@@ -42,7 +42,7 @@ import { ApiService } from '../../core/services/api.service';
           <h2 class="text-base font-bold text-slate-900 dark:text-white">Personal Details</h2>
 
           <div class="flex items-center gap-4">
-            <div class="w-16 h-16 rounded-2xl bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 flex items-center justify-center text-xl font-bold overflow-hidden border border-teal-200 dark:border-teal-800">
+            <div class="w-16 h-16 rounded-2xl bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-xl font-bold overflow-hidden border border-teal-200 dark:border-teal-800">
               @if (photoPreview()) {
                 <img [src]="photoPreview()" alt="Profile photo" class="w-full h-full object-cover" />
               } @else {
@@ -111,7 +111,7 @@ import { ApiService } from '../../core/services/api.service';
           </div>
 
           <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-800 dark:text-slate-100 cursor-pointer">
-            <input type="checkbox" [(ngModel)]="declarationAccepted" name="declarationAccepted" [disabled]="!isEditing()" class="w-4 h-4 accent-teal-600" />
+            <input type="checkbox" [(ngModel)]="declarationAccepted" name="declarationAccepted" [disabled]="!isEditing()" class="w-4 h-4 accent-[#059669]" />
             I accept the Self-Declaration terms *
           </label>
 
@@ -124,8 +124,11 @@ import { ApiService } from '../../core/services/api.service';
               <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Or Upload Signature Image</label>
               <label class="flex items-center justify-center min-h-[44px] px-3 rounded-xl border border-dashed border-slate-400 dark:border-slate-600 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-teal-500">
                 {{ signatureFileName() || 'Upload Signature (PNG/JPG)' }}
-                <input type="file" accept="image/*" (change)="onSignatureSelected($event)" class="hidden" />
+                <input type="file" accept="image/*" [disabled]="!isEditing()" (change)="onSignatureSelected($event)" class="hidden" />
               </label>
+              @if (signaturePreview()) {
+                <img [src]="signaturePreview()" alt="Digital signature" class="mt-2 h-14 rounded-lg border border-slate-300 dark:border-slate-700 bg-white object-contain px-2" />
+              }
             </div>
           </div>
         </section>
@@ -148,11 +151,12 @@ import { ApiService } from '../../core/services/api.service';
 export class ProfileComponent implements OnInit {
   protected readonly authStore = inject(AuthStore);
   private readonly api = inject(ApiService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-  protected firstName = '';
-  protected lastName = '';
-  protected callingPhone = '';
-  protected whatsappPhone = '';
+  protected firstName = (this.authStore.user()?.full_name ?? '').split(/\s+/)[0] ?? '';
+  protected lastName = (this.authStore.user()?.full_name ?? '').split(/\s+/).slice(1).join(' ');
+  protected callingPhone = this.authStore.user()?.phone ?? '';
+  protected whatsappPhone = this.authStore.user()?.phone ?? '';
   protected email = this.authStore.user()?.email ?? '';
   protected address = '';
   protected aadhaarNo = '';
@@ -161,6 +165,7 @@ export class ProfileComponent implements OnInit {
   protected signatureText = '';
 
   protected readonly photoPreview = signal<string | null>(null);
+  protected readonly signaturePreview = signal<string | null>(null);
   protected readonly signatureFileName = signal<string>('');
   protected readonly isEditing = signal(false);
   protected readonly saved = signal(false);
@@ -181,8 +186,19 @@ export class ProfileComponent implements OnInit {
         this.panNo = String(user['pan_no'] ?? '');
         this.declarationAccepted = Boolean(user['declaration_accepted'] ?? false);
         this.signatureText = String(user['signature_text'] ?? '');
+        if (user['avatar_url']) {
+          this.photoPreview.set(String(user['avatar_url']));
+        }
+        if (user['signature_url']) {
+          this.signaturePreview.set(String(user['signature_url']));
+        }
+        this.loadLocalKyc();
+        this.cdr.markForCheck();
       },
-      error: () => {},
+      error: () => {
+        this.loadLocalKyc();
+        this.cdr.markForCheck();
+      },
     });
   }
 
@@ -190,7 +206,10 @@ export class ProfileComponent implements OnInit {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => this.photoPreview.set(reader.result as string);
+    reader.onload = () => {
+      this.photoPreview.set(reader.result as string);
+      this.cdr.markForCheck();
+    };
     reader.readAsDataURL(file);
   }
 
@@ -198,6 +217,12 @@ export class ProfileComponent implements OnInit {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.signatureFileName.set(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.signaturePreview.set(reader.result as string);
+      this.cdr.markForCheck();
+    };
+    reader.readAsDataURL(file);
   }
 
   protected saveProfile(): void {
@@ -216,9 +241,12 @@ export class ProfileComponent implements OnInit {
       pan_no: this.panNo.trim(),
       declaration_accepted: this.declarationAccepted,
       signature_text: this.signatureText.trim(),
+      avatar_url: this.photoPreview(),
+      signature_url: this.signaturePreview(),
     };
     this.api.patch<Record<string, unknown>>('/auth/me', payload).subscribe({
       next: () => {
+        this.saveLocalKyc();
         const current = this.authStore.user();
         if (current) {
           this.authStore.updateUser({
@@ -231,11 +259,60 @@ export class ProfileComponent implements OnInit {
         this.saving.set(false);
         this.saved.set(true);
         this.isEditing.set(false);
+        this.cdr.markForCheck();
         setTimeout(() => this.saved.set(false), 3000);
       },
       error: () => {
+        this.saveLocalKyc();
         this.saving.set(false);
+        this.cdr.markForCheck();
       },
     });
+  }
+
+  private kycKey(): string {
+    return `bisi_profile_kyc_${this.authStore.user()?.id ?? 'default'}`;
+  }
+
+  private saveLocalKyc(): void {
+    try {
+      localStorage.setItem(
+        this.kycKey(),
+        JSON.stringify({
+          firstName: this.firstName.trim(),
+          lastName: this.lastName.trim(),
+          callingPhone: this.callingPhone.trim(),
+          whatsappPhone: this.whatsappPhone.trim(),
+          email: this.email.trim(),
+          address: this.address.trim(),
+          aadhaarNo: this.aadhaarNo.trim(),
+          panNo: this.panNo.trim(),
+          declarationAccepted: this.declarationAccepted,
+          signatureText: this.signatureText.trim(),
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private loadLocalKyc(): void {
+    try {
+      const raw = localStorage.getItem(this.kycKey());
+      if (!raw) return;
+      const d = JSON.parse(raw) as Record<string, unknown>;
+      if (d['firstName']) this.firstName = String(d['firstName']);
+      if (d['lastName']) this.lastName = String(d['lastName']);
+      if (d['callingPhone']) this.callingPhone = String(d['callingPhone']);
+      if (d['whatsappPhone']) this.whatsappPhone = String(d['whatsappPhone']);
+      if (d['email']) this.email = String(d['email']);
+      if (d['address']) this.address = String(d['address']);
+      if (d['aadhaarNo']) this.aadhaarNo = String(d['aadhaarNo']);
+      if (d['panNo']) this.panNo = String(d['panNo']);
+      if (typeof d['declarationAccepted'] === 'boolean') this.declarationAccepted = d['declarationAccepted'];
+      if (d['signatureText']) this.signatureText = String(d['signatureText']);
+    } catch {
+      // ignore malformed storage
+    }
   }
 }

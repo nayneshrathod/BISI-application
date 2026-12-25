@@ -39,7 +39,7 @@ interface BisiGroupItem {
           <button
             type="button"
             (click)="openDrawer()"
-            class="min-h-[44px] px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition-colors"
+            class="min-h-[44px] px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold transition-colors"
           >
             + Create BISI Group
           </button>
@@ -53,7 +53,7 @@ interface BisiGroupItem {
             (click)="statusFilter.set(s)"
             class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors"
             [class]="statusFilter() === s
-              ? 'bg-teal-600 text-white border-teal-600'
+              ? 'bg-[#059669] text-white border-[#059669]'
               : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-teal-500'"
           >
             {{ s === 'ALL' ? 'All Groups' : s }}
@@ -85,7 +85,7 @@ interface BisiGroupItem {
                 <div class="flex items-start justify-between gap-2 mb-3">
                   <a
                     [routerLink]="['/bisi-groups', group.id]"
-                    class="text-lg font-bold text-slate-900 dark:text-white hover:text-teal-600 dark:hover:text-teal-400"
+                    class="text-lg font-bold text-slate-900 dark:text-white hover:text-[#059669] dark:hover:text-[#059669]"
                   >
                     {{ group.name }}
                   </a>
@@ -108,7 +108,7 @@ interface BisiGroupItem {
                   </div>
                   <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                     <p class="text-xs text-slate-500 dark:text-slate-400">Pool Value</p>
-                    <p class="font-semibold text-teal-600 dark:text-teal-400">{{ group.totalPool | currency:'INR':'symbol':'1.0-0' }}</p>
+                    <p class="font-semibold text-[#059669] dark:text-[#059669]">{{ group.totalPool | currency:'INR':'symbol':'1.0-0' }}</p>
                   </div>
                 </div>
 

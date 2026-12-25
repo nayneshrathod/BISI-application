@@ -14,7 +14,7 @@ import { User } from '../../../core/models/bisi.models';
     <div class="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4 py-8">
       <div class="w-full max-w-md card-surface p-6 sm:p-8 shadow-xl">
         <div class="text-center mb-6">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-teal-600 text-white text-2xl font-bold shadow-lg mb-3">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#059669] text-white text-2xl font-bold shadow-lg mb-3">
             ₹
           </div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">BISI Manager</h1>
@@ -28,7 +28,7 @@ import { User } from '../../../core/models/bisi.models';
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Quick Fill Credentials
             </span>
-            <span class="text-[11px] text-teal-600 dark:text-teal-400 font-medium">
+            <span class="text-[11px] text-[#059669] dark:text-[#059669] font-medium">
               {{ demoRole() === 'ADMIN' ? 'Admin Account' : 'Member Account' }}
             </span>
           </div>
@@ -38,7 +38,7 @@ import { User } from '../../../core/models/bisi.models';
               (click)="applyCredentials('ADMIN')"
               class="min-h-[44px] rounded-lg text-sm font-medium transition-colors border"
               [class]="demoRole() === 'ADMIN'
-                ? 'bg-teal-600 text-white border-teal-600'
+                ? 'bg-[#059669] text-white border-[#059669]'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'"
             >
               Admin
@@ -95,7 +95,7 @@ import { User } from '../../../core/models/bisi.models';
               <button
                 type="button"
                 (click)="showPassword.set(!showPassword())"
-                class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] px-2 text-xs font-medium text-teal-600 dark:text-teal-400"
+                class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] px-2 text-xs font-medium text-[#059669] dark:text-[#059669]"
               >
                 {{ showPassword() ? 'Hide' : 'Show' }}
               </button>
@@ -105,7 +105,7 @@ import { User } from '../../../core/models/bisi.models';
           <button
             type="submit"
             [disabled]="loading()"
-            class="w-full min-h-[48px] rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold text-base transition-colors shadow-md"
+            class="w-full min-h-[48px] rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-60 text-white font-semibold text-base transition-colors shadow-md"
           >
             {{ loading() ? 'Signing in...' : 'Sign In' }}
           </button>

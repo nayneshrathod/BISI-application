@@ -53,6 +53,13 @@ class ProfileUpdateBody(BaseModel):
     preferred_lang: str | None = None
     preferred_language: str | None = None
     avatar_url: str | None = None
+    whatsapp_phone: str | None = None
+    address: str | None = None
+    aadhaar_no: str | None = None
+    pan_no: str | None = None
+    declaration_accepted: bool | None = None
+    signature_text: str | None = None
+    signature_url: str | None = None
 
 
 @router.post("/login")
@@ -151,6 +158,20 @@ async def update_me(
         current_user.preferred_lang = lang_in.upper()
     if payload.avatar_url is not None:
         current_user.avatar_url = payload.avatar_url
+    if payload.whatsapp_phone is not None:
+        current_user.whatsapp_phone = payload.whatsapp_phone.strip() or None
+    if payload.address is not None:
+        current_user.address = payload.address.strip() or None
+    if payload.aadhaar_no is not None:
+        current_user.aadhaar_no = payload.aadhaar_no.strip() or None
+    if payload.pan_no is not None:
+        current_user.pan_no = payload.pan_no.strip().upper() or None
+    if payload.declaration_accepted is not None:
+        current_user.declaration_accepted = payload.declaration_accepted
+    if payload.signature_text is not None:
+        current_user.signature_text = payload.signature_text.strip() or None
+    if payload.signature_url is not None:
+        current_user.signature_url = payload.signature_url
     current_user.updated_at = datetime.now(timezone.utc)
     await db.flush()
     return serialize_user(current_user)

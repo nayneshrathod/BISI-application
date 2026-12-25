@@ -38,11 +38,27 @@ async def list_notifications(
     ]
 
 
+from pydantic import BaseModel
+
+
+class TriggerSchedulerBody(BaseModel):
+    pre_4d: bool = True
+    pre_2d: bool = True
+    grace_2d: bool = True
+
+
 @router.post("/trigger")
 async def trigger_scheduler(
+    payload: TriggerSchedulerBody | None = None,
     _: User = Depends(require_admin),
 ) -> dict:
-    created = await run_reminder_cycle()
+    body = payload or TriggerSchedulerBody()
+    days: list[int] = []
+    if body.pre_4d:
+        days.append(4)
+    if body.pre_2d:
+        days.append(2)
+    created = await run_reminder_cycle(days_list=tuple(days), include_overdue=body.grace_2d)
     return {"status": "ok", "notifications_created": created}
 
 

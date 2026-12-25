@@ -33,7 +33,7 @@ interface CycleRow {
         @if (isAdmin()) {
           <a
             routerLink="/payments"
-            class="min-h-[44px] inline-flex items-center px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+            class="min-h-[44px] inline-flex items-center px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold"
           >
             + Quick Payment
           </a>
@@ -42,7 +42,7 @@ interface CycleRow {
 
       <!-- Current Cycle Spotlight -->
       @if (currentCycle(); as cycle) {
-        <section class="bg-gradient-to-br from-indigo-600 to-indigo-800 rounded-2xl p-6 text-white shadow-lg">
+        <section class="bg-gradient-to-br from-[#059669] to-[#047857] rounded-2xl p-6 text-white shadow-lg">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
             <div>
               <span class="text-xs font-semibold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-full">
@@ -101,7 +101,7 @@ interface CycleRow {
                 @if (item.status === 'OPEN') {
                   <a
                     routerLink="/payments"
-                    class="min-h-[40px] inline-flex items-center px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                    class="min-h-[40px] inline-flex items-center px-3 rounded-lg bg-[#047857] hover:bg-[#059669] text-white text-xs font-semibold"
                   >
                     Pay
                   </a>

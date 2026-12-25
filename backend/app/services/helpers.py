@@ -55,6 +55,13 @@ def serialize_user(u: User) -> dict:
         "preferred_lang": u.preferred_lang,
         "preferred_language": u.preferred_lang,
         "avatar_url": u.avatar_url,
+        "whatsapp_phone": u.whatsapp_phone or u.phone,
+        "address": u.address or "",
+        "aadhaar_no": u.aadhaar_no or "",
+        "pan_no": u.pan_no or "",
+        "declaration_accepted": bool(u.declaration_accepted),
+        "signature_text": u.signature_text or "",
+        "signature_url": u.signature_url,
         "is_active": u.is_active,
         "created_at": u.created_at.isoformat() if u.created_at else None,
     }

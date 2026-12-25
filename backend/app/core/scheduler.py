@@ -17,7 +17,10 @@ logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone=settings.SCHEDULER_TIMEZONE)
 
 
-async def run_reminder_cycle(days_list: tuple[int, ...] = (4, 2)) -> int:
+async def run_reminder_cycle(
+    days_list: tuple[int, ...] = (4, 2),
+    include_overdue: bool = True,
+) -> int:
     """Create pre-due reminders for unpaid slots due in `days_list` days and overdue alerts after due_date + grace."""
     today = date.today()
     created = 0
@@ -52,11 +55,11 @@ async def run_reminder_cycle(days_list: tuple[int, ...] = (4, 2)) -> int:
             event_type: str | None = None
             title = ""
             body_suffix = ""
-            if days_diff in days_list:
+            if days_list and days_diff in days_list:
                 event_type = "PAYMENT_REMINDER"
                 title = f"Payment Reminder ({days_diff}d left) — Cycle #{cycle.cycle_number}"
                 body_suffix = f"is due on {cycle.due_date.isoformat()} ({days_diff} days left)."
-            elif today > grace_end:
+            elif include_overdue and today > grace_end:
                 days_late = (today - cycle.due_date).days
                 event_type = "PAYMENT_OVERDUE"
                 title = f"Overdue Alert — Cycle #{cycle.cycle_number}"

@@ -62,20 +62,6 @@ async def list_draws_overview(
             .order_by(BisiSlot.slot_number.asc())
         )
     ).scalars().all()
-    eligible = [
-        {"id": str(s.id), "slotNo": s.slot_number, "memberName": s.display_name}
-        for s in slots
-        if not s.has_won
-    ]
-
-    cycles = (
-        await db.execute(
-            select(Cycle)
-            .where(Cycle.group_id == selected_group.id)
-            .order_by(Cycle.cycle_number.asc())
-        )
-    ).scalars().all()
-
     draws = (
         await db.execute(
             select(LuckyDraw)
@@ -85,6 +71,21 @@ async def list_draws_overview(
         )
     ).scalars().all()
     drawn_cycle_ids = {d.cycle_id for d in draws}
+    won_slot_ids = {d.winning_slot_id for d in draws}
+
+    eligible = [
+        {"id": str(s.id), "slotNo": s.slot_number, "memberName": s.display_name}
+        for s in slots
+        if not s.has_won and s.id not in won_slot_ids
+    ]
+
+    cycles = (
+        await db.execute(
+            select(Cycle)
+            .where(Cycle.group_id == selected_group.id)
+            .order_by(Cycle.cycle_number.asc())
+        )
+    ).scalars().all()
 
     payouts = (
         await db.execute(select(Payout).where(Payout.group_id == selected_group.id))
@@ -124,7 +125,11 @@ async def list_draws_overview(
     end_date = add_cycle_interval(
         selected_group.start_date, selected_group.frequency, max(0, selected_group.total_slots - 1)
     )
-    next_cycle_due = pending_cycles[0]["dueDate"] if pending_cycles else end_date.isoformat()
+    next_cycle_due = (
+        pending_cycles[0]["dueDate"]
+        if pending_cycles
+        else add_cycle_interval(selected_group.start_date, selected_group.frequency, len(draws)).isoformat()
+    )
 
     return {
         "groups": [{"id": str(g.id), "name": g.name, "status": g.status} for g in groups],
