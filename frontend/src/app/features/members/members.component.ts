@@ -1,0 +1,517 @@
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+
+interface MemberSlot {
+  id: string;
+  slotNo: number;
+  memberName: string;
+  phone: string;
+  whatsappPhone: string;
+  email: string;
+  address: string;
+  aadhaarMasked: string;
+  panNo: string;
+  kycStatus: 'VERIFIED' | 'PENDING';
+  signatureOnFile: boolean;
+  groupName: string;
+  installment: number;
+  paidCycles: number;
+  totalCycles: number;
+  totalPaid: number;
+  pendingAmount: number;
+  lastPaidDate: string;
+  nextDueDate: string;
+  daysUntilDue: number;
+  drawStatus: 'ELIGIBLE' | 'WON';
+  wonCycle?: number;
+  transferHistory: string[];
+}
+
+@Component({
+  selector: 'app-members',
+  standalone: true,
+  imports: [FormsModule, CurrencyPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Members &amp; Slots</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">
+          Member directory with complete payment history, draw status, one-click WhatsApp details, and auditable slot transfers.
+        </p>
+      </div>
+
+      <!-- Group Filter & Search Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          @for (g of groupFilters(); track g) {
+            <button
+              type="button"
+              (click)="selectedGroup.set(g)"
+              class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-colors border"
+              [class]="selectedGroup() === g
+                ? 'bg-teal-600 text-white border-teal-600'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-teal-500'"
+            >
+              {{ g }}
+            </button>
+          }
+        </div>
+        <input
+          type="search"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Search member or phone..."
+          class="input-field sm:max-w-xs"
+        />
+      </div>
+
+      <!-- Members Table (Clickable Rows) -->
+      <div class="card-surface overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Member</th>
+                <th class="px-4 py-3 font-semibold">BISI Group</th>
+                <th class="px-4 py-3 font-semibold">Slot</th>
+                <th class="px-4 py-3 font-semibold">Cycles</th>
+                <th class="px-4 py-3 font-semibold">Total Paid</th>
+                <th class="px-4 py-3 font-semibold">Pending</th>
+                <th class="px-4 py-3 font-semibold">Draw</th>
+                <th class="px-4 py-3 font-semibold">KYC</th>
+                <th class="px-4 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+              @for (m of filteredMembers(); track m.id) {
+                <tr
+                  (click)="detailTarget.set(m)"
+                  class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                >
+                  <td class="px-4 py-3">
+                    <p class="font-semibold text-slate-900 dark:text-white">{{ m.memberName }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ m.phone }}</p>
+                  </td>
+                  <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ m.groupName }}</td>
+                  <td class="px-4 py-3">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300">
+                      #{{ m.slotNo }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-slate-700 dark:text-slate-300 font-medium">
+                    {{ m.paidCycles }} / {{ m.totalCycles }}
+                  </td>
+                  <td class="px-4 py-3 font-semibold text-emerald-600 dark:text-emerald-400">
+                    {{ m.totalPaid | currency:'INR':'symbol':'1.0-0' }}
+                  </td>
+                  <td class="px-4 py-3 font-semibold" [class]="m.pendingAmount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'">
+                    {{ m.pendingAmount | currency:'INR':'symbol':'1.0-0' }}
+                  </td>
+                  <td class="px-4 py-3">
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                      [class]="m.drawStatus === 'WON'
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'"
+                    >
+                      {{ m.drawStatus === 'WON' ? 'Won #' + m.wonCycle : 'Eligible' }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3">
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                      [class]="m.kycStatus === 'VERIFIED'
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'"
+                    >
+                      {{ m.kycStatus }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    <div class="inline-flex items-center gap-2" (click)="$event.stopPropagation()">
+                      <a
+                        [href]="getWhatsappUrl(m)"
+                        target="_blank"
+                        rel="noopener"
+                        class="min-h-[34px] px-3 inline-flex items-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                      >
+                        WhatsApp
+                      </a>
+                      <button
+                        type="button"
+                        (click)="openTransfer(m)"
+                        class="min-h-[34px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        Transfer
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-500">
+                    No members match your filter.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Member Details Modal -->
+      @if (detailTarget(); as d) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div class="w-full max-w-md card-surface p-6 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">{{ d.memberName }}</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ d.phone }} • {{ d.groupName }} (Slot #{{ d.slotNo }})</p>
+              </div>
+              <button
+                type="button"
+                (click)="detailTarget.set(null)"
+                class="text-sm font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white px-2"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Installment Amount</span>
+                <span class="font-semibold text-slate-900 dark:text-white">{{ d.installment | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Paid Cycles</span>
+                <span class="font-semibold text-slate-900 dark:text-white">{{ d.paidCycles }} / {{ d.totalCycles }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Total Paid So Far</span>
+                <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ d.totalPaid | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Pending Amount</span>
+                <span class="font-semibold text-rose-600 dark:text-rose-400">{{ d.pendingAmount | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Last Payment Date</span>
+                <span class="font-semibold text-slate-900 dark:text-white">{{ d.lastPaidDate }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Next Due Date</span>
+                <span class="font-semibold text-slate-900 dark:text-white">{{ d.nextDueDate }} ({{ d.daysUntilDue }} days)</span>
+              </div>
+              <div class="pt-2">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">KYC &amp; Self-Declaration</span>
+                  <span
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                    [class]="d.kycStatus === 'VERIFIED'
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'"
+                  >
+                    {{ d.kycStatus }}
+                  </span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
+                  <p><span class="text-slate-500 dark:text-slate-400">WhatsApp:</span> <span class="font-semibold text-slate-900 dark:text-white">{{ d.whatsappPhone }}</span></p>
+                  <p><span class="text-slate-500 dark:text-slate-400">Email:</span> <span class="font-semibold text-slate-900 dark:text-white">{{ d.email }}</span></p>
+                  <p><span class="text-slate-500 dark:text-slate-400">Address:</span> <span class="font-semibold text-slate-900 dark:text-white">{{ d.address }}</span></p>
+                  <p><span class="text-slate-500 dark:text-slate-400">Aadhaar:</span> <span class="font-semibold text-slate-900 dark:text-white">{{ d.aadhaarMasked }}</span> • <span class="text-slate-500 dark:text-slate-400">PAN:</span> <span class="font-semibold text-slate-900 dark:text-white">{{ d.panNo }}</span></p>
+                  <p><span class="text-slate-500 dark:text-slate-400">Digital Signature:</span> <span class="font-semibold" [class]="d.signatureOnFile ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'">{{ d.signatureOnFile ? 'On File ✓' : 'Pending' }}</span></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+              <button
+                type="button"
+                (click)="detailTarget.set(null)"
+                class="flex-1 min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200"
+              >
+                Close
+              </button>
+              <a
+                [href]="getWhatsappUrl(d)"
+                target="_blank"
+                rel="noopener"
+                class="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+              >
+                Send WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Transfer Modal -->
+      @if (transferTarget(); as t) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div class="w-full max-w-md card-surface p-6 shadow-2xl">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-1">
+              Transfer Slot #{{ t.slotNo }}
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Current owner: {{ t.memberName }} • Previous history will be preserved.
+            </p>
+            <form (ngSubmit)="confirmTransfer()" class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">New Member Name</label>
+                <input
+                  [(ngModel)]="newOwnerName"
+                  name="newOwner"
+                  required
+                  class="input-field"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">New Phone</label>
+                <input
+                  [(ngModel)]="newOwnerPhone"
+                  name="newPhone"
+                  required
+                  class="input-field"
+                />
+              </div>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  (click)="transferTarget.set(null)"
+                  class="flex-1 min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 text-sm dark:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  class="flex-1 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold"
+                >
+                  Confirm Transfer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+    </div>
+  `,
+})
+export class MembersComponent {
+  protected readonly members = signal<MemberSlot[]>([
+    {
+      id: 'm-1',
+      slotNo: 1,
+      memberName: 'Rajesh Kulkarni',
+      phone: '+91 98765 43210',
+      whatsappPhone: '+91 98765 43210',
+      email: 'rajesh.k@bisi.app',
+      address: 'Kothrud, Pune, MH',
+      aadhaarMasked: 'XXXX XXXX 4210',
+      panNo: 'ABCPK1234F',
+      kycStatus: 'VERIFIED',
+      signatureOnFile: true,
+      groupName: 'Diwali Gold BISI',
+      installment: 10000,
+      paidCycles: 6,
+      totalCycles: 12,
+      totalPaid: 60000,
+      pendingAmount: 0,
+      lastPaidDate: '04 Dec 2026',
+      nextDueDate: '05 Jan 2027',
+      daysUntilDue: 11,
+      drawStatus: 'WON',
+      wonCycle: 4,
+      transferHistory: [],
+    },
+    {
+      id: 'm-2',
+      slotNo: 2,
+      memberName: 'Sneha Patil',
+      phone: '+91 98765 43211',
+      whatsappPhone: '+91 98765 43211',
+      email: 'sneha.p@bisi.app',
+      address: 'Baner, Pune, MH',
+      aadhaarMasked: 'XXXX XXXX 8812',
+      panNo: 'DEFPS5678G',
+      kycStatus: 'VERIFIED',
+      signatureOnFile: true,
+      groupName: 'Diwali Gold BISI',
+      installment: 10000,
+      paidCycles: 6,
+      totalCycles: 12,
+      totalPaid: 60000,
+      pendingAmount: 0,
+      lastPaidDate: '05 Dec 2026',
+      nextDueDate: '05 Jan 2027',
+      daysUntilDue: 11,
+      drawStatus: 'ELIGIBLE',
+      transferHistory: ['Transferred from Suresh Kale on 12 Oct 2026'],
+    },
+    {
+      id: 'm-3',
+      slotNo: 3,
+      memberName: 'Amit Deshmukh',
+      phone: '+91 98765 43212',
+      whatsappPhone: '+91 98765 43212',
+      email: 'amit.d@bisi.app',
+      address: 'Wakad, Pune, MH',
+      aadhaarMasked: 'XXXX XXXX 3341',
+      panNo: 'GHIPD9012H',
+      kycStatus: 'PENDING',
+      signatureOnFile: false,
+      groupName: 'Diwali Gold BISI',
+      installment: 10000,
+      paidCycles: 5,
+      totalCycles: 12,
+      totalPaid: 50000,
+      pendingAmount: 10000,
+      lastPaidDate: '05 Nov 2026',
+      nextDueDate: '05 Jan 2027',
+      daysUntilDue: 11,
+      drawStatus: 'ELIGIBLE',
+      transferHistory: [],
+    },
+    {
+      id: 'm-4',
+      slotNo: 5,
+      memberName: 'Priya Joshi',
+      phone: '+91 98765 43214',
+      whatsappPhone: '+91 98765 43214',
+      email: 'priya.j@bisi.app',
+      address: 'Hinjawadi, Pune, MH',
+      aadhaarMasked: 'XXXX XXXX 7765',
+      panNo: 'JKLMJ3456K',
+      kycStatus: 'VERIFIED',
+      signatureOnFile: true,
+      groupName: 'Family Savings Circle',
+      installment: 20000,
+      paidCycles: 2,
+      totalCycles: 10,
+      totalPaid: 40000,
+      pendingAmount: 20000,
+      lastPaidDate: '10 Nov 2026',
+      nextDueDate: '10 Jan 2027',
+      daysUntilDue: 16,
+      drawStatus: 'ELIGIBLE',
+      transferHistory: [],
+    },
+    {
+      id: 'm-5',
+      slotNo: 4,
+      memberName: 'Vikram Sawant',
+      phone: '+91 98765 43215',
+      whatsappPhone: '+91 98765 43215',
+      email: 'vikram.s@bisi.app',
+      address: 'Aundh, Pune, MH',
+      aadhaarMasked: 'XXXX XXXX 5521',
+      panNo: 'NOPQS4321L',
+      kycStatus: 'VERIFIED',
+      signatureOnFile: true,
+      groupName: 'Pune Tech Friends BISI',
+      installment: 10000,
+      paidCycles: 9,
+      totalCycles: 15,
+      totalPaid: 90000,
+      pendingAmount: 0,
+      lastPaidDate: '12 Dec 2026',
+      nextDueDate: '12 Jan 2027',
+      daysUntilDue: 18,
+      drawStatus: 'WON',
+      wonCycle: 5,
+      transferHistory: [],
+    },
+    {
+      id: 'm-6',
+      slotNo: 8,
+      memberName: 'Rohan Shinde',
+      phone: '+91 98765 43216',
+      whatsappPhone: '+91 98765 43216',
+      email: 'rohan.s@bisi.app',
+      address: 'Pimple Saudagar, Pune, MH',
+      aadhaarMasked: 'XXXX XXXX 9981',
+      panNo: 'RSTUV8765M',
+      kycStatus: 'PENDING',
+      signatureOnFile: false,
+      groupName: 'Pune Tech Friends BISI',
+      installment: 10000,
+      paidCycles: 8,
+      totalCycles: 15,
+      totalPaid: 80000,
+      pendingAmount: 10000,
+      lastPaidDate: '12 Nov 2026',
+      nextDueDate: '12 Jan 2027',
+      daysUntilDue: 18,
+      drawStatus: 'ELIGIBLE',
+      transferHistory: [],
+    },
+  ]);
+
+  protected readonly selectedGroup = signal<string>('All Groups');
+  protected readonly searchQuery = signal<string>('');
+  protected readonly groupFilters = computed(() => [
+    'All Groups',
+    ...new Set(this.members().map((m) => m.groupName)),
+  ]);
+  protected readonly filteredMembers = computed(() => {
+    const g = this.selectedGroup();
+    const q = this.searchQuery().trim().toLowerCase();
+    return this.members().filter((m) => {
+      const matchGroup = g === 'All Groups' || m.groupName === g;
+      const matchQuery =
+        !q ||
+        m.memberName.toLowerCase().includes(q) ||
+        m.phone.toLowerCase().includes(q) ||
+        m.groupName.toLowerCase().includes(q);
+      return matchGroup && matchQuery;
+    });
+  });
+
+  protected readonly detailTarget = signal<MemberSlot | null>(null);
+  protected readonly transferTarget = signal<MemberSlot | null>(null);
+  protected newOwnerName = '';
+  protected newOwnerPhone = '';
+
+  protected getWhatsappUrl(m: MemberSlot): string {
+    const cleanPhone = m.phone.replace(/\D/g, '');
+    const msg =
+      `BISI Summary - ${m.groupName}\n` +
+      `Member: ${m.memberName} (Slot #${m.slotNo})\n` +
+      `Paid Cycles: ${m.paidCycles}/${m.totalCycles}\n` +
+      `Total Paid: Rs.${m.totalPaid.toLocaleString('en-IN')}\n` +
+      `Pending: Rs.${m.pendingAmount.toLocaleString('en-IN')}\n` +
+      `Last Paid: ${m.lastPaidDate}\n` +
+      `Next Due: ${m.nextDueDate} (${m.daysUntilDue} days left)\n` +
+      `Draw Status: ${m.drawStatus === 'WON' ? 'Won Cycle #' + m.wonCycle : 'Eligible'}`;
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+  }
+
+  protected openTransfer(member: MemberSlot): void {
+    this.transferTarget.set(member);
+    this.newOwnerName = '';
+    this.newOwnerPhone = '';
+  }
+
+  protected confirmTransfer(): void {
+    const target = this.transferTarget();
+    if (!target || !this.newOwnerName.trim()) return;
+    const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    this.members.update((list) =>
+      list.map((m) =>
+        m.id === target.id
+          ? {
+              ...m,
+              memberName: this.newOwnerName.trim(),
+              phone: this.newOwnerPhone.trim() || m.phone,
+              transferHistory: [
+                `Transferred from ${m.memberName} on ${today}`,
+                ...m.transferHistory,
+              ],
+            }
+          : m
+      )
+    );
+    this.transferTarget.set(null);
+  }
+}
