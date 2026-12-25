@@ -228,9 +228,15 @@ interface SlotOption {
                   </select>
                 </div>
               </div>
-              <div>
-                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">UTR / Reference</label>
-                <input [(ngModel)]="newRef" name="ref" placeholder="Optional reference number" class="input-field" />
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Date</label>
+                  <input [(ngModel)]="newPaidDate" name="paidDate" type="date" required class="input-field" />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">UTR / Reference</label>
+                  <input [(ngModel)]="newRef" name="ref" placeholder="Optional reference number" class="input-field" />
+                </div>
               </div>
               <div class="flex gap-2 pt-4">
                 <button type="button" (click)="drawerOpen.set(false)" class="flex-1 btn-secondary">Cancel</button>
@@ -295,6 +301,7 @@ export class PaymentsComponent implements OnInit {
   protected newAmount = 0;
   protected newMode: PaymentMode = 'UPI';
   protected newRef = '';
+  protected newPaidDate = new Date().toISOString().slice(0, 10);
 
   protected readonly groupOptions = computed(() =>
     Array.from(new Set(this.payments().map((p) => p.groupName).filter(Boolean))).sort()
@@ -405,6 +412,7 @@ export class PaymentsComponent implements OnInit {
         amount_paid: this.newAmount,
         payment_mode: this.newMode,
         utr_reference: this.newRef.trim() || null,
+        paid_at: this.newPaidDate ? `${this.newPaidDate}T12:00:00Z` : undefined,
       })
       .subscribe({
         next: () => {

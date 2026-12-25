@@ -432,14 +432,16 @@ export class LuckyDrawComponent implements OnInit {
   protected readonly wheelRotation = signal(0);
   protected readonly winner = signal<DrawSlot | null>(null);
   protected readonly scheduledDrawDate = signal('');
+  protected readonly serverDate = signal('');
   protected readonly manualOverride = signal(false);
   protected manualSlotId = '';
 
   protected readonly canRunDraw = computed(() => {
     if (this.manualOverride()) return true;
     const target = this.scheduledDrawDate();
-    if (!target) return false;
-    return new Date().toISOString().slice(0, 10) >= target;
+    const today = this.serverDate();
+    if (!target || !today) return false;
+    return today >= target;
   });
 
   protected readonly onlineDrawsCount = computed(
@@ -455,10 +457,13 @@ export class LuckyDrawComponent implements OnInit {
     const total = this.activeGroup()?.totalSlots ?? 0;
     return total > 0 ? Math.round((this.history().length / total) * 100) : 0;
   });
-  protected readonly pendingOfflineDraws = computed(() =>
-    Math.max(0, (this.activeGroup()?.expectedDraws ?? 0) - this.history().length)
+  protected readonly pendingOfflineDraws = computed(() => {
+    if (!this.canRunDraw()) return 0;
+    return Math.max(0, (this.activeGroup()?.expectedDraws ?? 0) - this.history().length);
+  });
+  protected readonly offlineDrawAllowed = computed(
+    () => this.canRunDraw() && this.pendingOfflineDraws() > 0
   );
-  protected readonly offlineDrawAllowed = computed(() => this.pendingOfflineDraws() > 0);
 
   ngOnInit(): void {
     this.loadDraws();
@@ -476,6 +481,7 @@ export class LuckyDrawComponent implements OnInit {
         this.eligibleSlots.set(Array.isArray(res?.eligibleSlots) ? res.eligibleSlots : []);
         this.history.set(Array.isArray(res?.history) ? res.history : []);
         this.scheduledDrawDate.set(res?.activeGroup?.nextDrawDate ?? '');
+        this.serverDate.set(String((res as Record<string, unknown>)['serverDate'] ?? ''));
       },
       error: (err) => {
         this.errorMsg.set(err?.error?.detail ?? 'Failed to load lucky draws from server.');

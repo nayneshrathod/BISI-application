@@ -123,15 +123,14 @@ async def list_draws_overview(
     ]
 
     end_date = add_cycle_interval(
-        selected_group.start_date, selected_group.frequency, max(0, selected_group.total_slots - 1)
+        selected_group.start_date, selected_group.frequency, selected_group.total_slots
     )
-    next_cycle_due = (
-        pending_cycles[0]["dueDate"]
-        if pending_cycles
-        else add_cycle_interval(selected_group.start_date, selected_group.frequency, len(draws)).isoformat()
-    )
+    next_cycle_due = add_cycle_interval(
+        selected_group.start_date, selected_group.frequency, len(draws) + 1
+    ).isoformat()
 
     return {
+        "serverDate": datetime.now(timezone.utc).date().isoformat(),
         "groups": [{"id": str(g.id), "name": g.name, "status": g.status} for g in groups],
         "activeGroup": {
             "id": str(selected_group.id),

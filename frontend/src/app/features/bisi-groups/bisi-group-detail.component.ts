@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthStore } from '../../core/auth/auth.store';
 import { ApiService } from '../../core/services/api.service';
 
 type DetailTab = 'OVERVIEW' | 'TRANSACTIONS' | 'CYCLES' | 'MEMBERS' | 'DRAWS' | 'PAYOUTS';
@@ -67,7 +69,7 @@ interface GroupDetailResponse {
 @Component({
   selector: 'app-bisi-group-detail',
   standalone: true,
-  imports: [CurrencyPipe, RouterLink],
+  imports: [CurrencyPipe, RouterLink, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
@@ -82,6 +84,16 @@ interface GroupDetailResponse {
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          @if (isAdmin()) {
+            <button
+              type="button"
+              (click)="openAddMemberModal()"
+              [disabled]="totalSlots() > 0 && slots().length >= totalSlots()"
+              class="btn-secondary disabled:opacity-50"
+            >
+              + Add Member
+            </button>
+          }
           <button
             type="button"
             (click)="printGroupPdf()"
@@ -255,12 +267,68 @@ interface GroupDetailResponse {
           }
         }
       </div>
+      <!-- Add Member to Group Modal (Admin Only) -->
+      @if (addMemberOpen()) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div class="card-surface w-full max-w-md p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-[var(--text-primary)]">Add Member to {{ groupName() }}</h2>
+              <button type="button" (click)="addMemberOpen.set(false)" class="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xl leading-none cursor-pointer">&times;</button>
+            </div>
+            <p class="text-xs text-[var(--text-secondary)]">
+              Slots filled: {{ slots().length }} / {{ totalSlots() }} • Select an existing member or enter a new one.
+            </p>
+            @if (addMemberError()) {
+              <div class="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
+                {{ addMemberError() }}
+              </div>
+            }
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Pick Existing Member (optional)</label>
+              <select class="input-field" (change)="onPickExistingMember($event)">
+                <option value="">— Create new or pick existing —</option>
+                @for (m of existingMembers(); track m.phone) {
+                  <option [value]="m.phone">{{ m.full_name }} ({{ m.phone }})</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Full Name *</label>
+              <input type="text" [(ngModel)]="newMemberName" placeholder="e.g. Rahul Patil" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Phone *</label>
+              <input type="text" [(ngModel)]="newMemberPhone" placeholder="e.g. 9876543210" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Email (optional)</label>
+              <input type="email" [(ngModel)]="newMemberEmail" placeholder="e.g. rahul@example.com" class="input-field" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" (click)="addMemberOpen.set(false)" class="btn-secondary">Cancel</button>
+              <button type="button" (click)="submitAddMember()" [disabled]="addingMember()" class="btn-primary">
+                {{ addingMember() ? 'Adding...' : 'Assign to Group' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
 export class BisiGroupDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ApiService);
+  private readonly authStore = inject(AuthStore);
+  protected readonly isAdmin = computed(() => this.authStore.isAdmin());
+
+  protected readonly addMemberOpen = signal(false);
+  protected readonly addingMember = signal(false);
+  protected readonly addMemberError = signal('');
+  protected readonly existingMembers = signal<Array<{ full_name: string; phone: string; email: string }>>([]);
+  protected newMemberName = '';
+  protected newMemberPhone = '';
+  protected newMemberEmail = '';
 
   protected readonly groupId = signal(this.route.snapshot.paramMap.get('id') ?? '');
   protected readonly activeTab = signal<DetailTab>('OVERVIEW');
@@ -329,6 +397,72 @@ export class BisiGroupDetailComponent implements OnInit {
 
   private fmtInr(val: number): string {
     return '₹' + Math.round(Number(val) || 0).toLocaleString('en-IN');
+  }
+
+  protected openAddMemberModal(): void {
+    this.addMemberError.set('');
+    this.newMemberName = '';
+    this.newMemberPhone = '';
+    this.newMemberEmail = '';
+    this.addMemberOpen.set(true);
+    this.api.get<Array<Record<string, unknown>>>('/slots').subscribe({
+      next: (rows) => {
+        const currentPhones = new Set(this.slots().map((s) => String(s.phone ?? '').trim()));
+        const seen = new Set<string>();
+        const list: Array<{ full_name: string; phone: string; email: string }> = [];
+        for (const r of Array.isArray(rows) ? rows : []) {
+          const phone = String(r['phone'] ?? '').trim();
+          if (!phone || seen.has(phone) || currentPhones.has(phone)) continue;
+          seen.add(phone);
+          list.push({
+            full_name: String(r['memberName'] ?? ''),
+            phone,
+            email: String(r['email'] ?? ''),
+          });
+        }
+        this.existingMembers.set(list);
+      },
+      error: () => {},
+    });
+  }
+
+  protected onPickExistingMember(event: Event): void {
+    const phone = (event.target as HTMLSelectElement).value;
+    const found = this.existingMembers().find((m) => m.phone === phone);
+    if (found) {
+      this.newMemberName = found.full_name;
+      this.newMemberPhone = found.phone;
+      this.newMemberEmail = found.email;
+    }
+  }
+
+  protected submitAddMember(): void {
+    const name = this.newMemberName.trim();
+    const phone = this.newMemberPhone.trim();
+    if (!name || !phone) {
+      this.addMemberError.set('Full name and phone are required.');
+      return;
+    }
+    this.addingMember.set(true);
+    this.addMemberError.set('');
+    this.api
+      .post('/slots/add-member', {
+        full_name: name,
+        phone,
+        email: this.newMemberEmail.trim() || null,
+        group_id: this.groupId(),
+      })
+      .subscribe({
+        next: () => {
+          this.addingMember.set(false);
+          this.addMemberOpen.set(false);
+          this.ngOnInit();
+        },
+        error: (err) => {
+          this.addingMember.set(false);
+          this.addMemberError.set(err?.error?.detail ?? 'Failed to add member to group.');
+        },
+      });
   }
 
   protected printGroupPdf(): void {
