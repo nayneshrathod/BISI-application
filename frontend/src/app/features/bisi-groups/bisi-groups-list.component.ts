@@ -222,7 +222,10 @@ interface MemberOption {
                     <div>
                       <h3 class="text-sm font-semibold" style="color: var(--text-primary)">Select Members</h3>
                       <p class="text-xs" style="color: var(--text-secondary)">
-                        {{ selectedMemberIds().length }} member{{ selectedMemberIds().length === 1 ? '' : 's' }} selected
+                        {{ selectedMemberIds().length }} / {{ formSlots }} selected
+                        @if (selectedMemberIds().length >= formSlots && formSlots > 0) {
+                          <span class="ml-1 font-medium text-amber-600 dark:text-amber-400">· All slots filled</span>
+                        }
                       </p>
                     </div>
                     <button
@@ -348,8 +351,9 @@ interface MemberOption {
                           <input
                             type="checkbox"
                             [checked]="isMemberSelected(member.id)"
+                            [disabled]="!isMemberSelected(member.id) && selectedMemberIds().length >= formSlots"
                             (change)="toggleMemberSelection(member.id)"
-                            class="h-4 w-4 rounded accent-[#059669]"
+                            class="h-4 w-4 rounded accent-[#059669] disabled:opacity-40"
                           />
                           <div class="min-w-0 flex-1">
                             <p class="font-medium truncate" style="color: var(--text-primary)">{{ member.fullName }}</p>
@@ -368,7 +372,11 @@ interface MemberOption {
                 <button type="button" (click)="drawerOpen.set(false)" class="flex-1 btn-secondary">
                   Cancel
                 </button>
-                <button type="submit" [disabled]="saving()" class="flex-1 btn-primary">
+                <button
+                  type="submit"
+                  [disabled]="saving() || (!editingId() && selectedMemberIds().length > formSlots)"
+                  class="flex-1 btn-primary"
+                >
                   {{ saving() ? 'Saving...' : 'Save Group' }}
                 </button>
               </div>
@@ -584,8 +592,13 @@ export class BisiGroupsListComponent implements OnInit {
 
   protected saveGroup(): void {
     if (!this.formName.trim()) return;
+    const id = this.editingId();
+    if (!id && this.selectedMemberIds().length > this.formSlots) {
+      this.errorMsg.set('Selected members cannot exceed total slots.');
+      return;
+    }
     this.saving.set(true);
-    const payload = {
+    const payload: Record<string, unknown> = {
       name: this.formName.trim(),
       installment_amount: this.formMonthly,
       total_slots: this.formSlots,
@@ -594,7 +607,9 @@ export class BisiGroupsListComponent implements OnInit {
       grace_period_days: this.formGraceDays,
       status: this.formStatus,
     };
-    const id = this.editingId();
+    if (!id && this.selectedMemberIds().length > 0) {
+      payload['member_ids'] = this.selectedMemberIds();
+    }
     const req$ = id
       ? this.api.patch<Record<string, unknown>>(`/groups/${id}`, payload)
       : this.api.post<Record<string, unknown>>('/groups', payload);

@@ -30,6 +30,7 @@ class GroupCreateBody(BaseModel):
     commission_percent: Decimal = Field(default=Decimal("0.00"), ge=0, le=100)
     whatsapp_group_link: str | None = None
     status: str = Field(default="ACTIVE")
+    member_ids: list[UUID] = Field(default_factory=list)
 
 
 class GroupUpdateBody(BaseModel):
@@ -79,6 +80,11 @@ async def create_group(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ) -> dict:
+    if len(payload.member_ids) > payload.total_slots:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Selected members cannot exceed total slots",
+        )
     freq = payload.frequency.upper() if payload.frequency.upper() in ("WEEKLY", "BIWEEKLY", "MONTHLY") else "MONTHLY"
     st = payload.status.upper() if payload.status.upper() in ("DRAFT", "ACTIVE", "COMPLETED", "ARCHIVED") else "ACTIVE"
     start = payload.start_date or date.today()
@@ -98,6 +104,28 @@ async def create_group(
     )
     db.add(group)
     await db.flush()
+
+    if payload.member_ids:
+        users = (
+            await db.execute(select(User).where(User.id.in_(payload.member_ids)))
+        ).scalars().all()
+        user_by_id = {u.id: u for u in users}
+        for slot_number, member_id in enumerate(payload.member_ids, start=1):
+            member = user_by_id.get(member_id)
+            if not member:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Member {member_id} not found",
+                )
+            db.add(
+                BisiSlot(
+                    group_id=group.id,
+                    member_id=member.id,
+                    slot_number=slot_number,
+                    display_name=member.full_name,
+                )
+            )
+        await db.flush()
 
     # Auto-create first cycle so group is immediately actionable
     first_cycle = Cycle(

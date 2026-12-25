@@ -217,7 +217,7 @@ async def list_slots(
     # For Admin viewing "All Groups", also include users not yet assigned to any BISI slot
     if group_id is None and current_user.role == "ADMIN":
         slotted_member_ids = {s.member_id for s in slots}
-        u_query = select(User).order_by(User.created_at.desc())
+        u_query = select(User).where(User.role == "MEMBER").order_by(User.created_at.desc())
         if slotted_member_ids:
             u_query = u_query.where(User.id.notin_(list(slotted_member_ids)))
         unassigned_users = (await db.execute(u_query)).scalars().all()
