@@ -209,3 +209,26 @@ CREATE TRIGGER trg_lucky_draws_slot_won_guard
 BEFORE INSERT ON lucky_draws
 FOR EACH ROW
 EXECUTE FUNCTION fn_guard_slot_has_won();
+
+-- ============================================================================
+-- Auto-hash plain-text passwords on INSERT/UPDATE into users
+-- Leaves existing bcrypt hashes ($2a$, $2b$, $2y$) untouched.
+-- Requires pgcrypto extension (enabled in 01_schema.sql).
+-- ============================================================================
+CREATE OR REPLACE FUNCTION fn_auto_hash_user_password()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.password_hash IS NOT NULL
+       AND NEW.password_hash <> ''
+       AND NEW.password_hash !~ '^\$2[aby]\$[0-9]{2}\$' THEN
+        NEW.password_hash := crypt(NEW.password_hash, gen_salt('bf', 12));
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_auto_hash_user_password ON users;
+CREATE TRIGGER trg_auto_hash_user_password
+    BEFORE INSERT OR UPDATE OF password_hash ON users
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_auto_hash_user_password();

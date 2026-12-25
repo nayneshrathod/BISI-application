@@ -7,14 +7,17 @@ import autoAnimate, { AutoAnimateOptions } from '@formkit/auto-animate';
 })
 export class AutoAnimateDirective {
   private readonly el = inject(ElementRef<HTMLElement>);
-  readonly options = input<Partial<AutoAnimateOptions>>({}, { alias: 'appAutoAnimate' });
+  readonly options = input<Partial<AutoAnimateOptions> | '' | undefined>(undefined, {
+    alias: 'appAutoAnimate',
+  });
 
   constructor() {
     afterNextRender(() => {
+      const opts = this.options();
       autoAnimate(this.el.nativeElement, {
         duration: 220,
         easing: 'ease-out',
-        ...this.options(),
+        ...(opts && typeof opts === 'object' ? opts : {}),
       });
     });
   }

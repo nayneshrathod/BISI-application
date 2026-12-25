@@ -24,6 +24,92 @@ class SlotTransferBody(BaseModel):
     reason: str | None = None
 
 
+class AddMemberBody(BaseModel):
+    full_name: str
+    phone: str
+    email: str | None = None
+    password: str = "bisi123"
+    preferred_lang: str = "EN"
+    group_id: UUID | None = None
+
+
+@router.post("/add-member", status_code=status.HTTP_201_CREATED)
+async def add_member(
+    body: AddMemberBody,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> dict:
+    from app.core.security import hash_password
+
+    clean_phone = body.phone.strip()
+    clean_name = body.full_name.strip()
+    if not clean_name or not clean_phone:
+        raise HTTPException(status_code=400, detail="Full name and phone are required.")
+
+    lang = body.preferred_lang.upper() if body.preferred_lang.upper() in ("EN", "HI", "MR") else "EN"
+    existing = (await db.execute(select(User).where(User.phone == clean_phone))).scalar_one_or_none()
+    clean_email = body.email.strip() if body.email and body.email.strip() else None
+    if existing:
+        user = existing
+    else:
+        if clean_email:
+            email_exists = (
+                await db.execute(select(User).where(User.email == clean_email))
+            ).scalar_one_or_none()
+            if email_exists:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"A user with email '{clean_email}' already exists. Please use a different email or leave it blank.",
+                )
+        user = User(
+            full_name=clean_name,
+            phone=clean_phone,
+            email=clean_email,
+            password_hash=hash_password(body.password or "bisi123"),
+            role="MEMBER",
+            preferred_lang=lang,
+            is_active=True,
+        )
+        db.add(user)
+        await db.flush()
+
+    assigned_slot = None
+    if body.group_id:
+        group = (await db.execute(select(BisiGroup).where(BisiGroup.id == body.group_id))).scalar_one_or_none()
+        if not group:
+            raise HTTPException(status_code=404, detail="BISI group not found.")
+        used_nums = set(
+            (
+                await db.execute(
+                    select(BisiSlot.slot_number).where(BisiSlot.group_id == body.group_id)
+                )
+            ).scalars().all()
+        )
+        next_num = next((n for n in range(1, group.total_slots + 1) if n not in used_nums), None)
+        if next_num is None:
+            raise HTTPException(status_code=400, detail="No free slots left in this BISI group.")
+        slot = BisiSlot(
+            group_id=body.group_id,
+            slot_number=next_num,
+            member_id=user.id,
+            display_name=clean_name,
+        )
+        db.add(slot)
+        await db.flush()
+        assigned_slot = {"slot_id": str(slot.id), "slot_number": slot.slot_number, "group_name": group.name}
+
+    await db.commit()
+    return {
+        "id": str(user.id),
+        "full_name": user.full_name,
+        "phone": user.phone,
+        "email": user.email,
+        "role": user.role,
+        "preferred_lang": user.preferred_lang,
+        "assigned_slot": assigned_slot,
+    }
+
+
 @router.get("")
 async def list_slots(
     group_id: UUID | None = Query(default=None),
@@ -46,9 +132,6 @@ async def list_slots(
         query = query.where(BisiSlot.group_id.in_(group_ids))
 
     slots = (await db.execute(query)).scalars().all()
-    if not slots:
-        return []
-
     slot_ids = [s.id for s in slots]
     payments = (
         await db.execute(
@@ -57,7 +140,7 @@ async def list_slots(
             .options(selectinload(Payment.cycle))
             .order_by(Payment.paid_at.desc().nulls_last())
         )
-    ).scalars().all()
+    ).scalars().all() if slot_ids else []
     pay_by_slot: dict[UUID, list[Payment]] = {}
     for p in payments:
         pay_by_slot.setdefault(p.slot_id, []).append(p)
@@ -68,7 +151,7 @@ async def list_slots(
             .where(SlotTransfer.slot_id.in_(slot_ids))
             .order_by(SlotTransfer.transfer_date.desc())
         )
-    ).scalars().all()
+    ).scalars().all() if slot_ids else []
     user_ids = {t.from_member_id for t in transfers} | {t.to_member_id for t in transfers}
     users_map = {}
     if user_ids:
@@ -130,6 +213,49 @@ async def list_slots(
                 "transferHistory": tr_by_slot.get(s.id, []),
             }
         )
+
+    # For Admin viewing "All Groups", also include users not yet assigned to any BISI slot
+    if group_id is None and current_user.role == "ADMIN":
+        slotted_member_ids = {s.member_id for s in slots}
+        u_query = select(User).order_by(User.created_at.desc())
+        if slotted_member_ids:
+            u_query = u_query.where(User.id.notin_(list(slotted_member_ids)))
+        unassigned_users = (await db.execute(u_query)).scalars().all()
+        for m in unassigned_users:
+            out.append(
+                {
+                    "id": str(m.id),
+                    "group_id": "",
+                    "slotNo": 0,
+                    "slot_number": 0,
+                    "member_id": str(m.id),
+                    "memberName": m.full_name,
+                    "phone": m.phone,
+                    "whatsappPhone": m.whatsapp_phone or m.phone,
+                    "email": m.email or "",
+                    "avatarUrl": m.avatar_url,
+                    "address": m.address or "",
+                    "aadhaarMasked": m.aadhaar_no or "",
+                    "panNo": m.pan_no or "",
+                    "kycStatus": "VERIFIED" if (m.declaration_accepted and (m.aadhaar_no or m.pan_no)) else "PENDING",
+                    "signatureOnFile": bool(m.signature_url or m.signature_text),
+                    "signatureUrl": m.signature_url,
+                    "preferredLang": m.preferred_lang or "EN",
+                    "groupName": "Unassigned",
+                    "installment": 0.0,
+                    "paidCycles": 0,
+                    "totalCycles": 0,
+                    "totalPaid": 0.0,
+                    "pendingAmount": 0.0,
+                    "lastPaidDate": "-",
+                    "nextDueDate": "-",
+                    "daysUntilDue": 0,
+                    "drawStatus": "ELIGIBLE",
+                    "wonCycle": None,
+                    "status": "ACTIVE" if m.is_active else "INACTIVE",
+                    "transferHistory": [],
+                }
+            )
     return out
 
 

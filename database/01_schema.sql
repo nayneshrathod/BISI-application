@@ -17,10 +17,17 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash   TEXT NOT NULL,
     role            VARCHAR(20) NOT NULL DEFAULT 'MEMBER'
                     CHECK (role IN ('ADMIN', 'MEMBER')),
-    preferred_lang  VARCHAR(5) NOT NULL DEFAULT 'EN'
-                    CHECK (preferred_lang IN ('EN', 'HI', 'MR')),
-    avatar_url      TEXT,
-    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    preferred_lang       VARCHAR(5) NOT NULL DEFAULT 'EN'
+                         CHECK (preferred_lang IN ('EN', 'HI', 'MR')),
+    avatar_url           TEXT,
+    whatsapp_phone       VARCHAR(20),
+    address              TEXT,
+    aadhaar_no           VARCHAR(20),
+    pan_no               VARCHAR(20),
+    declaration_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+    signature_text       VARCHAR(150),
+    signature_url        TEXT,
+    is_active            BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

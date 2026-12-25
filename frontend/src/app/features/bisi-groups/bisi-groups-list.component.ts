@@ -21,6 +21,13 @@ interface BisiGroupItem {
   status: 'ACTIVE' | 'COMPLETED' | 'DRAFT' | 'ARCHIVED';
 }
 
+interface MemberOption {
+  id: string;
+  fullName: string;
+  phone: string;
+  email?: string;
+}
+
 @Component({
   selector: 'app-bisi-groups-list',
   standalone: true,
@@ -209,6 +216,154 @@ interface BisiGroupItem {
                 </div>
               </div>
 
+              @if (!editingId()) {
+                <div class="pt-3 border-t" style="border-color: var(--border-color)">
+                  <div class="flex items-center justify-between mb-2">
+                    <div>
+                      <h3 class="text-sm font-semibold" style="color: var(--text-primary)">Select Members</h3>
+                      <p class="text-xs" style="color: var(--text-secondary)">
+                        {{ selectedMemberIds().length }} member{{ selectedMemberIds().length === 1 ? '' : 's' }} selected
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="toggleInlineMemberForm()"
+                      class="btn-secondary !min-h-[34px] !px-3 !py-1 text-xs"
+                    >
+                      {{ showInlineMemberForm() ? 'Close' : '+ Create New Member' }}
+                    </button>
+                  </div>
+
+                  @if (showInlineMemberForm()) {
+                    <div
+                      class="card-surface p-3 mb-3 space-y-2.5 border"
+                      style="background-color: var(--bg-surface); border-color: var(--border-color)"
+                    >
+                      <p class="text-xs font-semibold" style="color: var(--text-primary)">New Member Details</p>
+
+                      @if (inlineMemberError()) {
+                        <div class="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs">
+                          {{ inlineMemberError() }}
+                        </div>
+                      }
+
+                      <div>
+                        <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary)">Full Name *</label>
+                        <input
+                          [(ngModel)]="newMemberName"
+                          name="newMemberName"
+                          type="text"
+                          class="input-field !min-h-[38px] text-sm"
+                          placeholder="e.g. Rajesh Patil"
+                        />
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-2">
+                        <div>
+                          <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary)">Phone *</label>
+                          <input
+                            [(ngModel)]="newMemberPhone"
+                            name="newMemberPhone"
+                            type="tel"
+                            class="input-field !min-h-[38px] text-sm"
+                            placeholder="9876543210"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary)">Language</label>
+                          <select
+                            [(ngModel)]="newMemberLang"
+                            name="newMemberLang"
+                            class="input-field !min-h-[38px] text-sm"
+                          >
+                            <option value="EN">English (EN)</option>
+                            <option value="HI">Hindi (HI)</option>
+                            <option value="MR">Marathi (MR)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-2">
+                        <div>
+                          <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary)">Email</label>
+                          <input
+                            [(ngModel)]="newMemberEmail"
+                            name="newMemberEmail"
+                            type="email"
+                            class="input-field !min-h-[38px] text-sm"
+                            placeholder="name@example.com"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium mb-1" style="color: var(--text-secondary)">Password</label>
+                          <input
+                            [(ngModel)]="newMemberPassword"
+                            name="newMemberPassword"
+                            type="password"
+                            class="input-field !min-h-[38px] text-sm"
+                            placeholder="Default: bisi123"
+                          />
+                        </div>
+                      </div>
+
+                      <div class="flex justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          (click)="showInlineMemberForm.set(false)"
+                          class="btn-secondary !min-h-[34px] !px-3 text-xs"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="creatingMember()"
+                          (click)="createInlineMember()"
+                          class="btn-primary !min-h-[34px] !px-3 text-xs"
+                        >
+                          {{ creatingMember() ? 'Adding...' : 'Add & Select' }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+
+                  @if (loadingMembers()) {
+                    <div class="space-y-2 py-2">
+                      <div class="skeleton-shimmer h-9 w-full"></div>
+                      <div class="skeleton-shimmer h-9 w-full"></div>
+                    </div>
+                  } @else if (availableMembers().length === 0) {
+                    <p class="text-xs py-3 text-center rounded-xl border border-dashed" style="color: var(--text-secondary); border-color: var(--border-color)">
+                      No existing members found. Click "+ Create New Member" to add one.
+                    </p>
+                  } @else {
+                    <div
+                      class="max-h-48 overflow-y-auto rounded-xl border divide-y"
+                      style="background-color: var(--bg-surface); border-color: var(--border-color)"
+                    >
+                      @for (member of availableMembers(); track member.id) {
+                        <label
+                          class="flex items-center gap-3 px-3 py-2 cursor-pointer text-sm hover:opacity-90"
+                          style="border-color: var(--border-color)"
+                        >
+                          <input
+                            type="checkbox"
+                            [checked]="isMemberSelected(member.id)"
+                            (change)="toggleMemberSelection(member.id)"
+                            class="h-4 w-4 rounded accent-[#059669]"
+                          />
+                          <div class="min-w-0 flex-1">
+                            <p class="font-medium truncate" style="color: var(--text-primary)">{{ member.fullName }}</p>
+                            <p class="text-xs truncate" style="color: var(--text-secondary)">
+                              {{ member.phone }}@if (member.email) { · {{ member.email }} }
+                            </p>
+                          </div>
+                        </label>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
               <div class="flex gap-2 pt-4">
                 <button type="button" (click)="drawerOpen.set(false)" class="flex-1 btn-secondary">
                   Cancel
@@ -242,6 +397,19 @@ export class BisiGroupsListComponent implements OnInit {
 
   protected readonly drawerOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
+
+  protected readonly availableMembers = signal<MemberOption[]>([]);
+  protected readonly selectedMemberIds = signal<string[]>([]);
+  protected readonly loadingMembers = signal(false);
+  protected readonly showInlineMemberForm = signal(false);
+  protected readonly creatingMember = signal(false);
+  protected readonly inlineMemberError = signal('');
+
+  protected newMemberName = '';
+  protected newMemberPhone = '';
+  protected newMemberEmail = '';
+  protected newMemberPassword = '';
+  protected newMemberLang: 'EN' | 'HI' | 'MR' = 'EN';
 
   protected formName = '';
   protected formMonthly = 10000;
@@ -310,8 +478,108 @@ export class BisiGroupsListComponent implements OnInit {
       this.formStartDate = new Date().toISOString().slice(0, 10);
       this.formGraceDays = 3;
       this.formStatus = 'ACTIVE';
+      this.selectedMemberIds.set([]);
+      this.showInlineMemberForm.set(false);
+      this.inlineMemberError.set('');
+      this.resetInlineMemberFields();
+      this.loadMembers();
     }
     this.drawerOpen.set(true);
+  }
+
+  private loadMembers(): void {
+    this.loadingMembers.set(true);
+    this.api.get<Array<Record<string, unknown>>>('/slots').subscribe({
+      next: (rows) => {
+        const seen = new Set<string>();
+        const unique: MemberOption[] = [];
+        for (const r of Array.isArray(rows) ? rows : []) {
+          const fullName = String(r['member_name'] ?? r['full_name'] ?? r['name'] ?? '').trim();
+          const phone = String(r['member_phone'] ?? r['phone'] ?? '').trim();
+          const id = String(r['member_id'] ?? r['user_id'] ?? r['id'] ?? phone ?? fullName).trim();
+          if (!id || !fullName || seen.has(id)) continue;
+          seen.add(id);
+          unique.push({
+            id,
+            fullName,
+            phone,
+            email: r['member_email'] || r['email'] ? String(r['member_email'] ?? r['email']) : undefined,
+          });
+        }
+        this.availableMembers.set(unique);
+        this.loadingMembers.set(false);
+      },
+      error: () => {
+        this.availableMembers.set([]);
+        this.loadingMembers.set(false);
+      },
+    });
+  }
+
+  protected isMemberSelected(id: string): boolean {
+    return this.selectedMemberIds().includes(id);
+  }
+
+  protected toggleMemberSelection(id: string): void {
+    const current = this.selectedMemberIds();
+    this.selectedMemberIds.set(
+      current.includes(id) ? current.filter((m) => m !== id) : [...current, id]
+    );
+  }
+
+  protected toggleInlineMemberForm(): void {
+    this.inlineMemberError.set('');
+    this.showInlineMemberForm.update((v) => !v);
+  }
+
+  private resetInlineMemberFields(): void {
+    this.newMemberName = '';
+    this.newMemberPhone = '';
+    this.newMemberEmail = '';
+    this.newMemberPassword = '';
+    this.newMemberLang = 'EN';
+  }
+
+  protected createInlineMember(): void {
+    const fullName = this.newMemberName.trim();
+    const phone = this.newMemberPhone.trim();
+    if (!fullName || !phone) {
+      this.inlineMemberError.set('Full name and phone are required.');
+      return;
+    }
+    this.creatingMember.set(true);
+    this.inlineMemberError.set('');
+    const payload = {
+      full_name: fullName,
+      phone,
+      email: this.newMemberEmail.trim() || undefined,
+      password: this.newMemberPassword.trim() || 'bisi123',
+      preferred_lang: this.newMemberLang,
+    };
+    this.api.post<Record<string, unknown>>('/slots/add-member', payload).subscribe({
+      next: (res) => {
+        const createdId = String(res?.['member_id'] ?? res?.['user_id'] ?? res?.['id'] ?? phone);
+        const newMember: MemberOption = {
+          id: createdId,
+          fullName: String(res?.['full_name'] ?? res?.['member_name'] ?? fullName),
+          phone: String(res?.['phone'] ?? res?.['member_phone'] ?? phone),
+          email: payload.email,
+        };
+        this.availableMembers.update((list) =>
+          list.some((m) => m.id === newMember.id) ? list : [newMember, ...list]
+        );
+        this.selectedMemberIds.update((ids) =>
+          ids.includes(newMember.id) ? ids : [...ids, newMember.id]
+        );
+        this.creatingMember.set(false);
+        this.showInlineMemberForm.set(false);
+        this.resetInlineMemberFields();
+      },
+      error: (err) => {
+        this.creatingMember.set(false);
+        this.inlineMemberError.set(err?.error?.detail ?? 'Failed to create member.');
+      },
+    });
   }
 
   protected saveGroup(): void {

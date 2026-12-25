@@ -2,6 +2,12 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { AuthStore } from '../../core/auth/auth.store';
+
+interface GroupOption {
+  id: string;
+  name: string;
+}
 
 interface MemberSlot {
   id: string;
@@ -37,12 +43,40 @@ interface MemberSlot {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Members &amp; Slots</h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">
-          Member directory with complete payment history, draw status, one-click WhatsApp details, and auditable slot transfers.
-        </p>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Members &amp; Slots</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            Member directory with complete payment history, draw status, one-click WhatsApp details, and auditable slot transfers.
+          </p>
+        </div>
+        @if (auth.isAdmin()) {
+          <button
+            type="button"
+            (click)="openAddMember()"
+            class="btn-primary inline-flex items-center justify-center gap-1.5 shrink-0"
+          >
+            + Add Member
+          </button>
+        }
       </div>
+
+      @if (successMessage()) {
+        <div
+          class="rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2"
+          style="background-color: var(--bg-surface); border-color: #059669; color: var(--text-primary);"
+        >
+          <span>{{ successMessage() }}</span>
+          <button
+            type="button"
+            (click)="successMessage.set(null)"
+            class="text-xs font-semibold"
+            style="color: var(--text-secondary);"
+          >
+            ✕
+          </button>
+        </div>
+      }
 
       <!-- Group Filter & Search Bar -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -269,6 +303,140 @@ interface MemberSlot {
         </div>
       }
 
+      <!-- Add Member Modal -->
+      @if (showAddModal()) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            class="w-full max-w-md card-surface p-6 shadow-2xl space-y-4 border"
+            style="background-color: var(--bg-surface); border-color: var(--border-color); color: var(--text-primary);"
+          >
+            <div class="flex items-start justify-between">
+              <div>
+                <h2 class="text-lg font-bold" style="color: var(--text-primary);">Add New Member</h2>
+                <p class="text-xs" style="color: var(--text-secondary);">
+                  Create a member account and optionally assign them to a BISI group.
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="closeAddMember()"
+                class="text-sm font-semibold px-2"
+                style="color: var(--text-secondary);"
+              >
+                ✕
+              </button>
+            </div>
+
+            @if (addError()) {
+              <div class="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+                {{ addError() }}
+              </div>
+            }
+
+            <form (ngSubmit)="submitAddMember()" class="space-y-3.5">
+              <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--text-primary);">
+                  Full Name <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  [(ngModel)]="newMemberFullName"
+                  name="full_name"
+                  required
+                  placeholder="Enter full name"
+                  class="input-field"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--text-primary);">
+                  Phone <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  [(ngModel)]="newMemberPhone"
+                  name="phone"
+                  type="tel"
+                  required
+                  placeholder="10-digit mobile number"
+                  class="input-field"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--text-primary);">
+                  Email <span class="text-xs font-normal" style="color: var(--text-secondary);">(optional)</span>
+                </label>
+                <input
+                  [(ngModel)]="newMemberEmail"
+                  name="email"
+                  type="email"
+                  placeholder="member@example.com"
+                  class="input-field"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm font-medium mb-1" style="color: var(--text-primary);">Password</label>
+                  <input
+                    [(ngModel)]="newMemberPassword"
+                    name="password"
+                    type="text"
+                    required
+                    class="input-field"
+                  />
+                </div>
+                <div>
+                  <label class="block text-sm font-medium mb-1" style="color: var(--text-primary);">Preferred Language</label>
+                  <select
+                    [(ngModel)]="newMemberLang"
+                    name="preferred_lang"
+                    class="input-field"
+                  >
+                    <option value="EN">EN - English</option>
+                    <option value="HI">HI - Hindi</option>
+                    <option value="MR">MR - Marathi</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--text-primary);">
+                  BISI Group <span class="text-xs font-normal" style="color: var(--text-secondary);">(optional)</span>
+                </label>
+                <select
+                  [(ngModel)]="newMemberGroupId"
+                  name="group_id"
+                  class="input-field"
+                >
+                  <option value="">-- No group assigned --</option>
+                  @for (g of availableGroups(); track g.id) {
+                    <option [value]="g.id">{{ g.name }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  (click)="closeAddMember()"
+                  [disabled]="addingMember()"
+                  class="btn-secondary flex-1"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  [disabled]="addingMember() || !newMemberFullName.trim() || !newMemberPhone.trim()"
+                  class="btn-primary flex-1 disabled:opacity-60"
+                >
+                  {{ addingMember() ? 'Saving...' : 'Add Member' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+
       <!-- Transfer Modal -->
       @if (transferTarget(); as t) {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -322,13 +490,115 @@ interface MemberSlot {
 })
 export class MembersComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthStore);
 
   protected readonly members = signal<MemberSlot[]>([]);
+  protected readonly availableGroups = signal<GroupOption[]>([]);
   protected readonly loading = signal<boolean>(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly successMessage = signal<string | null>(null);
+
+  protected readonly showAddModal = signal<boolean>(false);
+  protected readonly addingMember = signal<boolean>(false);
+  protected readonly addError = signal<string | null>(null);
+
+  protected newMemberFullName = '';
+  protected newMemberPhone = '';
+  protected newMemberEmail = '';
+  protected newMemberPassword = 'bisi123';
+  protected newMemberLang: 'EN' | 'HI' | 'MR' = 'EN';
+  protected newMemberGroupId = '';
 
   ngOnInit(): void {
     this.loadSlots();
+    if (this.auth.isAdmin()) {
+      this.loadGroups();
+    }
+  }
+
+  private loadGroups(): void {
+    this.api.get<unknown[] | { items?: unknown[]; data?: unknown[]; groups?: unknown[] }>('/groups').subscribe({
+      next: (res) => {
+        const rawList = Array.isArray(res) ? res : (res?.items ?? res?.data ?? res?.groups ?? []);
+        const mapped: GroupOption[] = rawList
+          .map((item) => {
+            const g = item as Record<string, unknown>;
+            return {
+              id: String(g['id'] ?? g['group_id'] ?? ''),
+              name: String(g['name'] ?? g['group_name'] ?? 'BISI Group'),
+            };
+          })
+          .filter((g) => g.id);
+        this.availableGroups.set(mapped);
+      },
+      error: () => {
+        // Non-blocking: dropdown stays optional if groups fail to load
+      },
+    });
+  }
+
+  protected openAddMember(): void {
+    this.addError.set(null);
+    this.newMemberFullName = '';
+    this.newMemberPhone = '';
+    this.newMemberEmail = '';
+    this.newMemberPassword = 'bisi123';
+    this.newMemberLang = 'EN';
+    this.newMemberGroupId = '';
+    if (this.availableGroups().length === 0) {
+      this.loadGroups();
+    }
+    this.showAddModal.set(true);
+  }
+
+  protected closeAddMember(): void {
+    this.showAddModal.set(false);
+    this.addError.set(null);
+  }
+
+  protected submitAddMember(): void {
+    const fullName = this.newMemberFullName.trim();
+    const phone = this.newMemberPhone.trim();
+    if (!fullName || !phone) {
+      this.addError.set('Full name and phone are required.');
+      return;
+    }
+
+    this.addingMember.set(true);
+    this.addError.set(null);
+
+    const payload: Record<string, string> = {
+      full_name: fullName,
+      phone,
+      password: this.newMemberPassword.trim() || 'bisi123',
+      preferred_lang: this.newMemberLang,
+    };
+    const email = this.newMemberEmail.trim();
+    if (email) {
+      payload['email'] = email;
+    }
+    if (this.newMemberGroupId) {
+      payload['group_id'] = this.newMemberGroupId;
+    }
+
+    this.api.post('/slots/add-member', payload).subscribe({
+      next: () => {
+        this.addingMember.set(false);
+        this.showAddModal.set(false);
+        this.successMessage.set(`Member "${fullName}" added successfully.`);
+        this.loadSlots();
+        setTimeout(() => {
+          if (this.successMessage() === `Member "${fullName}" added successfully.`) {
+            this.successMessage.set(null);
+          }
+        }, 4000);
+      },
+      error: (err) => {
+        this.addingMember.set(false);
+        const msg = err?.error?.detail || err?.error?.message || 'Failed to add member. Please try again.';
+        this.addError.set(String(msg));
+      },
+    });
   }
 
   private loadSlots(): void {
