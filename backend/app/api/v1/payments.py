@@ -115,41 +115,78 @@ async def upsert_payment(
         )
     ).scalar_one_or_none()
 
-    if payload.amount_paid >= due_amt:
-        new_status = "PAID"
-    elif payload.amount_paid > 0:
-        new_status = "PARTIAL"
-    else:
-        new_status = "PENDING"
+    paid_dt = getattr(payload, "paid_at", None) or datetime.now(timezone.utc)
+    paid_date_str = paid_dt.strftime("%d %b %Y")
+    split_entry = f"{mode} ₹{float(payload.amount_paid):,.0f} ({paid_date_str}" + (
+        f", Ref: {payload.utr_reference}" if payload.utr_reference else ""
+    ) + ")"
 
-    now = datetime.now(timezone.utc)
     if existing:
-        existing.amount_paid = payload.amount_paid
+        total_paid = (existing.amount_paid or Decimal("0")) + payload.amount_paid
+        new_status = "PAID" if total_paid >= due_amt else ("PARTIAL" if total_paid > 0 else "PENDING")
+        existing.amount_paid = total_paid
         existing.late_fee = payload.late_fee
         existing.payment_mode = mode
-        existing.utr_reference = payload.utr_reference
+        if payload.utr_reference:
+            existing.utr_reference = (
+                f"{existing.utr_reference} | {payload.utr_reference}"
+                if existing.utr_reference and payload.utr_reference not in existing.utr_reference
+                else payload.utr_reference
+            )
         existing.status = new_status
-        existing.paid_at = now if payload.amount_paid > 0 else None
+        existing.paid_at = paid_dt if total_paid > 0 else None
         existing.recorded_by = admin.id
-        existing.notes = payload.notes
+        existing.notes = (
+            f"{existing.notes}\n{split_entry}" if existing.notes else split_entry
+        )
         payment = existing
     else:
+        total_paid = payload.amount_paid
+        new_status = "PAID" if total_paid >= due_amt else ("PARTIAL" if total_paid > 0 else "PENDING")
+        initial_notes = (
+            f"{split_entry}\n{payload.notes}" if payload.notes else split_entry
+        )
         payment = Payment(
             cycle_id=payload.cycle_id,
             slot_id=payload.slot_id,
             member_id=slot.member_id,
             amount_due=due_amt,
-            amount_paid=payload.amount_paid,
+            amount_paid=total_paid,
             late_fee=payload.late_fee,
             payment_mode=mode,
             utr_reference=payload.utr_reference,
             status=new_status,
-            paid_at=now if payload.amount_paid > 0 else None,
+            paid_at=paid_dt if total_paid > 0 else None,
             recorded_by=admin.id,
-            notes=payload.notes,
+            notes=initial_notes,
         )
         db.add(payment)
     await db.flush()
+
+    # Store individual split entry in payment_splits (auto-audited via trigger)
+    from sqlalchemy import text as sa_text
+    await db.execute(
+        sa_text(
+            """
+            INSERT INTO payment_splits
+                (payment_id, cycle_id, slot_id, member_id, payment_mode, amount, paid_date, utr_reference, notes, recorded_by)
+            VALUES
+                (:payment_id, :cycle_id, :slot_id, :member_id, :payment_mode, :amount, :paid_date, :utr_reference, :notes, :recorded_by)
+            """
+        ),
+        {
+            "payment_id": payment.id,
+            "cycle_id": payload.cycle_id,
+            "slot_id": payload.slot_id,
+            "member_id": slot.member_id,
+            "payment_mode": mode,
+            "amount": payload.amount_paid,
+            "paid_date": paid_dt.date(),
+            "utr_reference": payload.utr_reference,
+            "notes": payload.notes,
+            "recorded_by": admin.id,
+        },
+    )
 
     # Instant confirmation notification
     paid_count = int(

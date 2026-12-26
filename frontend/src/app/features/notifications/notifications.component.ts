@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ApiService } from '../../core/services/api.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 type LangCode = 'EN' | 'HI' | 'MR';
 
@@ -153,6 +154,7 @@ interface SchedulerRule {
 export class NotificationsComponent implements OnInit {
   private readonly authStore = inject(AuthStore);
   private readonly api = inject(ApiService);
+  private readonly notify = inject(NotificationService);
 
   protected readonly isAdmin = computed(() => this.authStore.isAdmin());
   protected readonly langs: LangCode[] = ['EN', 'HI', 'MR'];
@@ -223,6 +225,7 @@ export class NotificationsComponent implements OnInit {
     this.notifications.update((list) =>
       list.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
     );
+    this.notify.decrementUnread();
     this.api.patch(`/notifications/${item.id}/read`, {}).subscribe({ error: () => {} });
   }
 

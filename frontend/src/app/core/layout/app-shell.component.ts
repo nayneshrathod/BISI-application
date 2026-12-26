@@ -5,6 +5,7 @@ import { ThemeService } from '../services/theme.service';
 import { NotificationService } from '../services/notification.service';
 import { I18nService, AppLang } from '../services/i18n.service';
 import { PwaUpdateService } from '../services/pwa-update.service';
+import { LoadingService } from '../services/loading.service';
 
 type NavIcon =
   | 'dashboard'
@@ -31,6 +32,14 @@ interface NavItem {
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (loading.isLoading()) {
+      <div
+        class="top-loading-bar"
+        role="progressbar"
+        aria-label="Loading"
+        aria-busy="true"
+      ></div>
+    }
     <div class="min-h-screen flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <!-- Desktop Sidebar -->
       <aside
@@ -327,6 +336,29 @@ interface NavItem {
       </nav>
     </div>
   `,
+  styles: `
+    .top-loading-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 60;
+      pointer-events: none;
+      background: linear-gradient(90deg, #10b981, #06b6d4, #10b981);
+      background-size: 200% 100%;
+      animation: top-loading-shimmer 1.1s linear infinite;
+    }
+
+    @keyframes top-loading-shimmer {
+      0% {
+        background-position: 200% 0;
+      }
+      100% {
+        background-position: -200% 0;
+      }
+    }
+  `,
 })
 export class AppShellComponent {
   readonly auth = inject(AuthStore);
@@ -335,6 +367,7 @@ export class AppShellComponent {
   readonly i18n = inject(I18nService);
   readonly langs: AppLang[] = ['EN', 'HI', 'MR'];
   readonly pwa = inject(PwaUpdateService);
+  readonly loading = inject(LoadingService);
   private readonly router = inject(Router);
 
   readonly mobileMenuOpen = signal(false);

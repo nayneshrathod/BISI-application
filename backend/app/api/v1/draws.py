@@ -215,26 +215,34 @@ async def execute_draw(
     )
     db.add(draw)
 
-    # Create PENDING payout record so Admin can fill split Cash/UPI/Bank right away
+    # Create PENDING payout record only if one does not already exist for this cycle
     total_pot = Decimal(group.total_slots) * group.installment_amount
     commission = (total_pot * group.commission_percent / Decimal("100")).quantize(Decimal("0.01"))
     net_payout = total_pot - commission
-    payout = Payout(
-        group_id=group.id,
-        cycle_id=cycle.id,
-        winning_slot_id=winning_slot.id,
-        winner_member_id=winning_slot.member_id,
-        total_pot=total_pot,
-        commission_amount=commission,
-        net_payout=net_payout,
-        cash_amount=Decimal("0.00"),
-        upi_amount=Decimal("0.00"),
-        bank_amount=Decimal("0.00"),
-        status="PENDING",
-        recorded_by=admin.id,
-        notes=payload.notes,
-    )
-    db.add(payout)
+    existing_payout = (
+        await db.execute(select(Payout).where(Payout.cycle_id == cycle.id))
+    ).scalar_one_or_none()
+    if existing_payout:
+        payout = existing_payout
+        payout.winning_slot_id = winning_slot.id
+        payout.winner_member_id = winning_slot.member_id
+    else:
+        payout = Payout(
+            group_id=group.id,
+            cycle_id=cycle.id,
+            winning_slot_id=winning_slot.id,
+            winner_member_id=winning_slot.member_id,
+            total_pot=total_pot,
+            commission_amount=commission,
+            net_payout=net_payout,
+            cash_amount=Decimal("0.00"),
+            upi_amount=Decimal("0.00"),
+            bank_amount=Decimal("0.00"),
+            status="PENDING",
+            recorded_by=admin.id,
+            notes=payload.notes,
+        )
+        db.add(payout)
 
     # Notify winner
     db.add(

@@ -21,6 +21,7 @@ interface PaymentRecord {
   status: PaymentStatus;
   reference: string;
   paidAt: string;
+  notes?: string;
 }
 
 interface CycleOption {
@@ -144,7 +145,13 @@ interface SlotOption {
                   <td class="px-4 py-3 font-bold text-slate-900 dark:text-white">
                     {{ p.amount | currency:'INR':'symbol':'1.0-0' }}
                   </td>
-                  <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ p.mode || '—' }}</td>
+                  <td class="px-4 py-3 text-slate-600 dark:text-slate-300">
+                    @if (p.notes) {
+                      <div class="text-xs whitespace-pre-line leading-relaxed text-[var(--text-secondary)]">{{ p.notes }}</div>
+                    } @else {
+                      {{ p.mode || '—' }}
+                    }
+                  </td>
                   <td class="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">{{ p.reference || '—' }}</td>
                   <td class="px-4 py-3 text-xs text-[var(--text-muted)] whitespace-nowrap">{{ p.paidAt || '—' }}</td>
                   <td class="px-4 py-3">
@@ -236,33 +243,54 @@ interface SlotOption {
                   </div>
                 </div>
               }
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Amount (₹)</label>
-                  <input [(ngModel)]="newAmount" name="amount" type="number" min="1" required class="input-field" />
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Mode</label>
-                  <select [(ngModel)]="newMode" name="mode" class="input-field">
-                    <option value="UPI">UPI</option>
-                    <option value="CASH">Cash</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                  </select>
+              <!-- Split Payment Entry: Cash / UPI / Bank Transfer (each with Date & Ref) -->
+              <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] space-y-2">
+                <p class="text-xs font-semibold text-[var(--text-secondary)]">Cash</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <input [ngModel]="cashAmt()" (ngModelChange)="onCashChange($event)" name="cashAmt" type="number" min="0" placeholder="₹ 0" class="input-field !min-h-[38px] text-xs" />
+                  <input [(ngModel)]="cashDate" name="cashDate" type="date" class="input-field !min-h-[38px] text-xs" />
+                  <input [(ngModel)]="cashRef" name="cashRef" placeholder="Ref (opt)" class="input-field !min-h-[38px] text-xs" />
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Date</label>
-                  <input [(ngModel)]="newPaidDate" name="paidDate" type="date" required class="input-field" />
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">UTR / Reference</label>
-                  <input [(ngModel)]="newRef" name="ref" placeholder="Optional reference number" class="input-field" />
+
+              <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] space-y-2">
+                <p class="text-xs font-semibold text-[var(--text-secondary)]">UPI</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <input [ngModel]="upiAmt()" (ngModelChange)="onUpiChange($event)" name="upiAmt" type="number" min="0" placeholder="₹ 0" class="input-field !min-h-[38px] text-xs" />
+                  <input [(ngModel)]="upiDate" name="upiDate" type="date" class="input-field !min-h-[38px] text-xs" />
+                  <input [(ngModel)]="upiRef" name="upiRef" placeholder="UTR / Txn ID" class="input-field !min-h-[38px] text-xs" />
                 </div>
               </div>
-              <div class="flex gap-2 pt-4">
+
+              <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] space-y-2">
+                <p class="text-xs font-semibold text-[var(--text-secondary)]">Bank Transfer</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <input [ngModel]="bankAmt()" (ngModelChange)="bankAmt.set(+$event || 0)" name="bankAmt" type="number" min="0" placeholder="₹ 0" class="input-field !min-h-[38px] text-xs" />
+                  <input [(ngModel)]="bankDate" name="bankDate" type="date" class="input-field !min-h-[38px] text-xs" />
+                  <input [(ngModel)]="bankRef" name="bankRef" placeholder="NEFT / IMPS Ref" class="input-field !min-h-[38px] text-xs" />
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-xs px-1">
+                <span class="text-[var(--text-muted)]">Split Total Entered</span>
+                <span class="font-bold font-mono text-[var(--accent)]">{{ splitPaymentTotal() | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+
+              @if (selectedSlotSummary(); as ss) {
+                @if (ss.remaining === 0) {
+                  <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    ✓ This cycle is already fully paid ({{ ss.installment | currency:'INR':'symbol':'1.0-0' }}).
+                  </div>
+                } @else if (splitPaymentTotal() > ss.remaining) {
+                  <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    Split total ({{ splitPaymentTotal() | currency:'INR':'symbol':'1.0-0' }}) cannot exceed remaining due ({{ ss.remaining | currency:'INR':'symbol':'1.0-0' }}).
+                  </div>
+                }
+              }
+
+              <div class="flex gap-2 pt-2">
                 <button type="button" (click)="drawerOpen.set(false)" class="flex-1 btn-secondary">Cancel</button>
-                <button type="submit" [disabled]="saving() || !selectedCycleId() || !selectedSlotId()" class="flex-1 btn-primary">
+                <button type="submit" [disabled]="saving() || !selectedCycleId() || !selectedSlotId() || splitPaymentTotal() <= 0 || isOverRemaining()" class="flex-1 btn-primary">
                   {{ saving() ? 'Saving...' : 'Save & Notify' }}
                 </button>
               </div>
@@ -324,6 +352,23 @@ export class PaymentsComponent implements OnInit {
   protected newMode: PaymentMode = 'UPI';
   protected newRef = '';
   protected newPaidDate = new Date().toISOString().slice(0, 10);
+  protected readonly cashAmt = signal(0);
+  protected cashDate = new Date().toISOString().slice(0, 10);
+  protected cashRef = '';
+  protected readonly upiAmt = signal(0);
+  protected upiDate = new Date().toISOString().slice(0, 10);
+  protected upiRef = '';
+  protected readonly bankAmt = signal(0);
+  protected bankDate = new Date().toISOString().slice(0, 10);
+  protected bankRef = '';
+  protected readonly splitPaymentTotal = computed(
+    () => (Number(this.cashAmt()) || 0) + (Number(this.upiAmt()) || 0) + (Number(this.bankAmt()) || 0)
+  );
+  protected readonly isOverRemaining = computed(() => {
+    const ss = this.selectedSlotSummary();
+    if (!ss) return false;
+    return this.splitPaymentTotal() > ss.remaining;
+  });
 
   protected readonly groupOptions = computed(() => {
     const names = new Set<string>();
@@ -347,7 +392,14 @@ export class PaymentsComponent implements OnInit {
   protected readonly cycleSlots = computed(() => {
     const cycle = this.cycles().find((c) => c.id === this.selectedCycleId());
     if (!cycle) return [];
-    return this.slots().filter((s) => s.group_id === cycle.groupId);
+    const paidSlotIds = new Set(
+      this.payments()
+        .filter((p) => p.cycle_id === cycle.id && p.status === 'PAID')
+        .map((p) => p.slot_id)
+    );
+    return this.slots().filter(
+      (s) => s.group_id === cycle.groupId && !paidSlotIds.has(s.id)
+    );
   });
 
   protected readonly selectedSlotSummary = computed(() => {
@@ -435,6 +487,26 @@ export class PaymentsComponent implements OnInit {
     }
   }
 
+  protected onCashChange(val: number | string): void {
+    const cash = Math.max(0, +val || 0);
+    this.cashAmt.set(cash);
+    const ss = this.selectedSlotSummary();
+    if (!ss) return;
+    const rem = Math.max(0, ss.remaining - cash);
+    const halfUpi = Math.floor(rem / 2);
+    this.upiAmt.set(halfUpi);
+    this.bankAmt.set(rem - halfUpi);
+  }
+
+  protected onUpiChange(val: number | string): void {
+    const upi = Math.max(0, +val || 0);
+    this.upiAmt.set(upi);
+    const ss = this.selectedSlotSummary();
+    if (!ss) return;
+    const rem = Math.max(0, ss.remaining - (Number(this.cashAmt()) || 0) - upi);
+    this.bankAmt.set(rem);
+  }
+
   protected onCycleSelect(cycleId: string): void {
     this.selectedCycleId.set(cycleId);
     this.selectedSlotId.set('');
@@ -453,7 +525,53 @@ export class PaymentsComponent implements OnInit {
 
   protected recordPayment(): void {
     if (!this.selectedCycleId() || !this.selectedSlotId() || !this.isAdmin()) return;
+    const entries: Array<{ mode: PaymentMode; amount: number; date: string; ref: string }> = [];
+    if ((Number(this.cashAmt()) || 0) > 0) {
+      entries.push({ mode: 'CASH', amount: Number(this.cashAmt()), date: this.cashDate, ref: this.cashRef.trim() });
+    }
+    if ((Number(this.upiAmt()) || 0) > 0) {
+      entries.push({ mode: 'UPI', amount: Number(this.upiAmt()), date: this.upiDate, ref: this.upiRef.trim() });
+    }
+    if ((Number(this.bankAmt()) || 0) > 0) {
+      entries.push({ mode: 'BANK_TRANSFER', amount: Number(this.bankAmt()), date: this.bankDate, ref: this.bankRef.trim() });
+    }
+    if (entries.length === 0) return;
+
     this.saving.set(true);
+    let idx = 0;
+    const sendNext = () => {
+      if (idx >= entries.length) {
+        this.saving.set(false);
+        this.drawerOpen.set(false);
+        this.cashAmt.set(0);
+        this.upiAmt.set(0);
+        this.bankAmt.set(0);
+        this.cashRef = '';
+        this.upiRef = '';
+        this.bankRef = '';
+        this.loadPayments();
+        return;
+      }
+      const e = entries[idx++];
+      this.api
+        .post<PaymentRecord>('/payments', {
+          cycle_id: this.selectedCycleId(),
+          slot_id: this.selectedSlotId(),
+          amount_paid: e.amount,
+          payment_mode: e.mode,
+          utr_reference: e.ref || null,
+          paid_at: e.date ? `${e.date}T12:00:00Z` : undefined,
+        })
+        .subscribe({
+          next: () => sendNext(),
+          error: (err) => {
+            this.saving.set(false);
+            this.errorMsg.set(err?.error?.detail ?? `Failed to save ${e.mode} payment.`);
+          },
+        });
+    };
+    sendNext();
+    return;
     this.api
       .post<PaymentRecord>('/payments', {
         cycle_id: this.selectedCycleId(),

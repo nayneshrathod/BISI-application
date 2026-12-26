@@ -18,6 +18,38 @@ from app.services.helpers import get_accessible_group_ids
 router = APIRouter(prefix="/payouts", tags=["Payouts"])
 
 
+@router.get("/mode-totals")
+async def get_cycle_mode_totals(
+    group_id: UUID = Query(...),
+    cycle_no: int = Query(..., ge=1),
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+) -> dict:
+    from sqlalchemy import text as sa_text
+
+    cycle = (
+        await db.execute(
+            select(Cycle).where(Cycle.group_id == group_id, Cycle.cycle_number == cycle_no)
+        )
+    ).scalar_one_or_none()
+    if not cycle:
+        return {"CASH": 0.0, "UPI": 0.0, "BANK_TRANSFER": 0.0}
+    rows = (
+        await db.execute(
+            sa_text(
+                "SELECT payment_mode, COALESCE(SUM(amount), 0) AS total "
+                "FROM payment_splits WHERE cycle_id = :cid GROUP BY payment_mode"
+            ),
+            {"cid": cycle.id},
+        )
+    ).all()
+    totals = {"CASH": 0.0, "UPI": 0.0, "BANK_TRANSFER": 0.0}
+    for mode, amt in rows:
+        if mode in totals:
+            totals[mode] = float(amt or 0)
+    return totals
+
+
 class PayoutCreateBody(BaseModel):
     group_id: UUID
     cycle_id: UUID | None = None

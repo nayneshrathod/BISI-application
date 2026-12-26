@@ -62,11 +62,30 @@ interface PayoutsOverviewResponse {
             Select a BISI group and member, verify live payment status, and record split Cash/UPI/Bank payouts.
           </p>
         </div>
-        @if (isAdmin()) {
-          <button type="button" (click)="formOpen.set(true)" class="btn-primary px-5">
-            + Record Split Payout
-          </button>
-        }
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          @if (groups().length > 0) {
+            <select
+              [ngModel]="selectedGroupId()"
+              (ngModelChange)="onGroupChange($event)"
+              aria-label="Filter by group"
+              class="input-field !w-auto min-w-[170px]"
+            >
+              @for (g of groups(); track g.id) {
+                <option [value]="g.id">{{ g.name }}</option>
+              }
+            </select>
+          }
+          @if (isAdmin()) {
+            <button
+              type="button"
+              (click)="editingPayout.set(null); formOpen.set(true)"
+              [disabled]="groupPendingWinners().length === 0"
+              class="btn-primary px-5 whitespace-nowrap shrink-0 disabled:opacity-50"
+            >
+              + Record Split Payout
+            </button>
+          }
+        </div>
       </div>
 
       @if (errorMsg()) {
@@ -113,7 +132,16 @@ interface PayoutsOverviewResponse {
           <div class="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between">
               <h2 class="text-lg font-bold text-slate-900 dark:text-white">Record Split Payout</h2>
-              <button type="button" (click)="formOpen.set(false)" class="text-slate-500 hover:text-slate-900 dark:hover:text-white px-2">✕</button>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="autoFillFromCycle()"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
+                >
+                  Auto-fill from Collected
+                </button>
+                <button type="button" (click)="formOpen.set(false)" class="text-slate-500 hover:text-slate-900 dark:hover:text-white px-2">✕</button>
+              </div>
             </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -134,17 +162,23 @@ interface PayoutsOverviewResponse {
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Select Winner / Slot</label>
-              <select
-                [ngModel]="selectedWinnerId()"
-                (ngModelChange)="selectedWinnerId.set($event)"
-                name="winnerSelect"
-                class="input-field"
-              >
-                <option value="">Choose member...</option>
-                @for (w of groupPendingWinners(); track w.id) {
-                  <option [value]="w.id">Slot #{{ w.slotNo }} — {{ w.name }}</option>
-                }
-              </select>
+              @if (editingPayout(); as ep) {
+                <div class="input-field flex items-center font-semibold text-[var(--text-primary)] bg-[var(--bg-muted)]">
+                  {{ ep.winnerName }} — Cycle #{{ ep.cycleNo }}
+                </div>
+              } @else {
+                <select
+                  [ngModel]="selectedWinnerId()"
+                  (ngModelChange)="selectedWinnerId.set($event)"
+                  name="winnerSelect"
+                  class="input-field"
+                >
+                  <option value="">Choose member...</option>
+                  @for (w of groupPendingWinners(); track w.id) {
+                    <option [value]="w.id">Slot #{{ w.slotNo }} — {{ w.name }}</option>
+                  }
+                </select>
+              }
             </div>
           </div>
 
@@ -238,7 +272,7 @@ interface PayoutsOverviewResponse {
               </button>
               <button
                 type="submit"
-                [disabled]="!selectedWinner() || isOverPot() || saving()"
+                [disabled]="(!selectedWinner() && !editingPayout()) || isOverPot() || saving()"
                 class="btn-primary px-6 whitespace-nowrap"
               >
                 {{ saving() ? 'Saving...' : 'Save Payout' }}
@@ -277,9 +311,18 @@ interface PayoutsOverviewResponse {
                 <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                   {{ p.status }}
                 </span>
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 whitespace-nowrap">
                   {{ p.date }}
                 </span>
+                @if (isAdmin() && p.status !== 'SETTLED') {
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); editPayout(p)"
+                    class="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--accent)] text-white hover:brightness-105 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                }
               </div>
             </button>
           } @empty {
@@ -381,6 +424,7 @@ export class PayoutsComponent implements OnInit {
   protected readonly isOverPot = computed(() => this.targetPool() > 0 && this.splitTotal() > this.targetPool());
   protected readonly viewTarget = signal<PayoutRecord | null>(null);
   protected readonly formOpen = signal(false);
+  protected readonly editingPayout = signal<PayoutRecord | null>(null);
 
   ngOnInit(): void {
     this.loadPayouts();
@@ -412,6 +456,38 @@ export class PayoutsComponent implements OnInit {
     });
   }
 
+  protected editPayout(p: PayoutRecord): void {
+    this.editingPayout.set(p);
+    this.selectedGroupId.set(p.groupId);
+    this.cashAmount.set(Number(p.cashAmount) || 0);
+    this.upiAmount.set(Number(p.upiAmount) || 0);
+    this.bankAmount.set(Number(p.bankAmount) || 0);
+    this.utr = p.utr || '';
+    this.notes = p.notes || '';
+    const match = this.allPendingWinners().find((w) => w.groupId === p.groupId);
+    if (match) this.selectedWinnerId.set(match.id);
+    this.formOpen.set(true);
+  }
+
+  protected autoFillFromCycle(): void {
+    const gid = this.selectedGroupId();
+    const cycleNo = this.editingPayout()?.cycleNo ?? 1;
+    if (!gid) return;
+    this.api
+      .get<{ CASH: number; UPI: number; BANK_TRANSFER: number }>('/payouts/mode-totals', {
+        group_id: gid,
+        cycle_no: cycleNo,
+      })
+      .subscribe({
+        next: (t) => {
+          this.cashAmount.set(Number(t?.CASH ?? 0));
+          this.upiAmount.set(Number(t?.UPI ?? 0));
+          this.bankAmount.set(Number(t?.BANK_TRANSFER ?? 0));
+        },
+        error: () => {},
+      });
+  }
+
   protected onGroupChange(groupId: string): void {
     this.selectedGroupId.set(groupId);
     const first = this.allPendingWinners().find((w) => w.groupId === groupId);
@@ -419,35 +495,56 @@ export class PayoutsComponent implements OnInit {
   }
 
   protected savePayout(): void {
+    if (this.isOverPot() || !this.isAdmin()) return;
+    const ep = this.editingPayout();
     const w = this.selectedWinner();
-    if (!w || this.isOverPot() || !this.isAdmin()) return;
+    if (!ep && !w) return;
+
+    const combinedRefs = [this.cashRef, this.upiRef, this.bankRef, this.utr]
+      .map((r) => r.trim())
+      .filter((r) => r.length > 0);
+    const utrValue = Array.from(new Set(combinedRefs)).join(' | ') || null;
+
     this.saving.set(true);
     this.errorMsg.set('');
-    this.api
-      .post<PayoutRecord>('/payouts', {
-        group_id: w.groupId,
-        winning_slot_id: w.id,
-        cash_amount: this.cashAmount(),
-        upi_amount: this.upiAmount(),
-        bank_amount: this.bankAmount(),
-        utr_reference: this.utr.trim() || null,
-        notes: this.notes.trim() || null,
-      })
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.cashAmount.set(0);
-          this.upiAmount.set(0);
-          this.bankAmount.set(0);
-          this.utr = '';
-          this.notes = '';
-          this.formOpen.set(false);
-          this.loadPayouts();
-        },
-        error: (err) => {
-          this.saving.set(false);
-          this.errorMsg.set(err?.error?.detail ?? 'Failed to save payout.');
-        },
-      });
+
+    const req$ = ep
+      ? this.api.patch<PayoutRecord>(`/payouts/${ep.id}`, {
+          cash_amount: this.cashAmount(),
+          upi_amount: this.upiAmount(),
+          bank_amount: this.bankAmount(),
+          utr_reference: utrValue,
+          notes: this.notes.trim() || null,
+        })
+      : this.api.post<PayoutRecord>('/payouts', {
+          group_id: w!.groupId,
+          winning_slot_id: w!.id,
+          cash_amount: this.cashAmount(),
+          upi_amount: this.upiAmount(),
+          bank_amount: this.bankAmount(),
+          utr_reference: utrValue,
+          notes: this.notes.trim() || null,
+        });
+
+    req$.subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.editingPayout.set(null);
+        this.cashAmount.set(0);
+        this.upiAmount.set(0);
+        this.bankAmount.set(0);
+        this.cashRef = '';
+        this.upiRef = '';
+        this.bankRef = '';
+        this.utr = '';
+        this.notes = '';
+        this.formOpen.set(false);
+        this.loadPayouts();
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.errorMsg.set(err?.error?.detail ?? 'Failed to save payout.');
+      },
+    });
   }
 }
