@@ -66,15 +66,15 @@ interface ActivityItem {
   imports: [CurrencyPipe, RouterLink, AutoAnimateDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
+    <div class="space-y-6">
       <!-- Header (role-locked to logged-in user, no role switcher) -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-semibold mb-2"
                [class]="isAdmin()
-                 ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300'
+                 ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                  : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'">
-            <span class="w-1.5 h-1.5 rounded-full" [class]="isAdmin() ? 'bg-[#059669] dark:bg-teal-400' : 'bg-[#047857] dark:bg-indigo-400'"></span>
+            <span class="w-1.5 h-1.5 rounded-full" [class]="isAdmin() ? 'bg-[var(--accent)]' : 'bg-indigo-500 dark:bg-indigo-400'"></span>
             {{ isAdmin() ? 'Admin / Organizer Portal' : 'Member Transparency Portal' }}
           </div>
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -97,13 +97,13 @@ interface ActivityItem {
           <div class="flex flex-wrap items-center gap-2">
             <a
               routerLink="/lucky-draw"
-              class="min-h-[44px] inline-flex items-center px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition-all"
+              class="btn-secondary"
             >
               Run Draw
             </a>
             <a
               routerLink="/payments"
-              class="min-h-[44px] inline-flex items-center px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold transition-all shadow-sm"
+              class="btn-primary shadow-sm"
             >
               + Record Payment
             </a>
@@ -146,7 +146,7 @@ interface ActivityItem {
               <p
                 class="text-2xl sm:text-3xl font-bold mt-2 tracking-tight"
                 [class]="{
-                  'text-[#047857] dark:text-[#059669]': card.tone === 'indigo',
+                  'text-[var(--accent)]': card.tone === 'indigo',
                   'text-emerald-600 dark:text-emerald-400': card.tone === 'emerald',
                   'text-amber-600 dark:text-amber-400': card.tone === 'amber',
                   'text-rose-600 dark:text-rose-400': card.tone === 'rose'
@@ -162,8 +162,8 @@ interface ActivityItem {
         <!-- Admin Quick Actions Bar -->
         @if (isAdmin()) {
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <a routerLink="/payments" class="card-surface p-3.5 flex items-center gap-3 hover:border-teal-500 transition-colors">
-              <span class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-lg font-bold">₹</span>
+            <a routerLink="/payments" class="card-surface p-3.5 flex items-center gap-3 hover:border-[var(--accent)] transition-colors">
+              <span class="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-lg font-bold">₹</span>
               <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">Record Payment</span>
             </a>
             <a routerLink="/lucky-draw" class="card-surface p-3.5 flex items-center gap-3 hover:border-indigo-500 transition-colors">
@@ -189,7 +189,7 @@ interface ActivityItem {
               <h2 class="text-base font-bold text-slate-900 dark:text-white">
                 {{ isAdmin() ? 'Active BISI Groups' : 'My Enrolled Slots & Groups' }}
               </h2>
-              <a routerLink="/bisi-groups" class="text-sm font-semibold text-[#047857] dark:text-[#059669] hover:underline">
+              <a routerLink="/bisi-groups" class="text-sm font-semibold text-[var(--accent)] hover:underline">
                 View all
               </a>
             </div>
@@ -228,7 +228,7 @@ interface ActivityItem {
                     <div>
                       <a
                         [routerLink]="['/bisi-groups', group.id]"
-                        class="font-semibold text-slate-900 dark:text-white hover:text-[#059669] dark:hover:text-[#059669] transition-colors"
+                        class="font-semibold text-slate-900 dark:text-white hover:text-[var(--accent)] transition-colors"
                       >
                         {{ group.name }}
                       </a>
@@ -236,15 +236,15 @@ interface ActivityItem {
                         Cycle {{ group.cycle }} / {{ group.totalCycles }} • Next due: {{ group.nextDueDate }}
                       </p>
                     </div>
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300 self-start sm:self-auto">
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] self-start sm:self-auto">
                       {{ group.paidCount }}/{{ group.totalSlots }} Paid
                     </span>
                   </div>
 
                   <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
-                      class="h-full bg-gradient-to-r from-teal-500 to-emerald-500 rounded-full transition-all duration-500"
-                      [style.width.%]="(group.collected / group.target) * 100"
+                      class="h-full bg-gradient-to-r from-[var(--accent)] to-indigo-400 rounded-full transition-all duration-500"
+                      [style.width.%]="getProgressPercent(group)"
                     ></div>
                   </div>
                   <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 mt-1.5">
@@ -264,7 +264,7 @@ interface ActivityItem {
               <h2 class="text-base font-bold text-slate-900 dark:text-white">
                 {{ isAdmin() ? 'Pending & Overdue Dues' : 'My Upcoming Dues' }}
               </h2>
-              <a routerLink="/cycles" class="text-sm font-semibold text-[#047857] dark:text-[#059669] hover:underline">
+              <a routerLink="/cycles" class="text-sm font-semibold text-[var(--accent)] hover:underline">
                 Calendar
               </a>
             </div>
@@ -301,7 +301,7 @@ interface ActivityItem {
               {{ isAdmin() ? 'Recent Activity' : 'Transparent Group Activity' }}
             </h2>
             @if (isAdmin()) {
-              <a routerLink="/reports" class="text-sm font-semibold text-[#047857] dark:text-[#059669] hover:underline">
+              <a routerLink="/reports" class="text-sm font-semibold text-[var(--accent)] hover:underline">
                 Audit Log
               </a>
             }
@@ -344,6 +344,13 @@ export class DashboardComponent implements OnInit {
   protected readonly recentActivity = signal<ActivityItem[]>([]);
 
   protected readonly visibleDues = computed<UpcomingDue[]>(() => this.allDues());
+
+  protected getProgressPercent(group: ActiveGroupSummary): number {
+    if (!group.target || group.target <= 0) {
+      return 0;
+    }
+    return Math.max(0, Math.min(100, (group.collected / group.target) * 100));
+  }
 
   ngOnInit(): void {
     this.api.get<DashboardResponse>('/dashboard').subscribe({

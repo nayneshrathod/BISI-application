@@ -72,7 +72,7 @@ interface GroupDetailResponse {
   imports: [CurrencyPipe, RouterLink, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+    <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <a routerLink="/bisi-groups" class="text-sm font-medium text-[var(--accent)] hover:underline">

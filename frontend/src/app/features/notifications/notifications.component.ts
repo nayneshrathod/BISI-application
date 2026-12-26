@@ -26,7 +26,7 @@ interface SchedulerRule {
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
+    <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
@@ -66,7 +66,7 @@ interface SchedulerRule {
                     type="checkbox"
                     [checked]="rule.enabled"
                     (change)="toggleRule(rule.id)"
-                    class="w-4 h-4 accent-[#059669] mt-0.5 cursor-pointer"
+                    class="w-4 h-4 accent-[var(--accent)] mt-0.5 cursor-pointer"
                   />
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400">{{ rule.timing }}</p>
@@ -91,7 +91,7 @@ interface SchedulerRule {
                 (click)="markRead(n)"
                 class="w-full text-left p-4 rounded-xl border transition-colors"
                 [class]="n.unread
-                  ? 'bg-teal-50/70 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)]/30'
                   : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700/70'"
               >
                 <div class="flex items-start justify-between gap-2">
@@ -116,7 +116,7 @@ interface SchedulerRule {
                     type="button"
                     (click)="activeLang.set(lang)"
                     class="min-h-[34px] px-2.5 rounded-md text-xs font-semibold transition-colors"
-                    [class]="activeLang() === lang ? 'bg-[#059669] text-white' : 'text-slate-600 dark:text-slate-300'"
+                    [class]="activeLang() === lang ? 'bg-[var(--accent)] text-white' : 'text-slate-600 dark:text-slate-300'"
                   >
                     {{ lang }}
                   </button>

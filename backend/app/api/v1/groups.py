@@ -268,7 +268,19 @@ async def update_group(
     group = (await db.execute(select(BisiGroup).where(BisiGroup.id == group_id))).scalar_one_or_none()
     if not group:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    # Lock core financial fields once a group has started (ACTIVE / COMPLETED)
+    if group.status in ("ACTIVE", "COMPLETED"):
+        locked_fields = ("installment_amount", "total_slots", "frequency", "start_date")
+        for field in locked_fields:
+            if field in updates:
+                incoming = updates[field].upper() if field == "frequency" and updates[field] else updates[field]
+                if incoming != getattr(group, field):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Cannot modify '{field}' after the group has started ({group.status}).",
+                    )
+    for k, v in updates.items():
         if k == "frequency" and v:
             v = v.upper()
         if k == "status" and v:

@@ -44,7 +44,7 @@ interface SlotOption {
   imports: [CurrencyPipe, FormsModule, AutoAnimateDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="h-[calc(100vh-72px)] flex flex-col gap-4 p-4 sm:p-6 max-w-7xl mx-auto overflow-hidden">
+    <div class="h-[calc(100vh-112px)] flex flex-col gap-4 overflow-hidden">
       <div class="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Payments Ledger</h1>
@@ -124,6 +124,8 @@ interface SlotOption {
                 <th class="px-4 py-3">Group / Cycle</th>
                 <th class="px-4 py-3">Amount</th>
                 <th class="px-4 py-3">Mode</th>
+                <th class="px-4 py-3">UTR / Ref</th>
+                <th class="px-4 py-3">Paid Date</th>
                 <th class="px-4 py-3">Status</th>
                 <th class="px-4 py-3 text-right">Actions</th>
               </tr>
@@ -142,7 +144,9 @@ interface SlotOption {
                   <td class="px-4 py-3 font-bold text-slate-900 dark:text-white">
                     {{ p.amount | currency:'INR':'symbol':'1.0-0' }}
                   </td>
-                  <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ p.mode }}</td>
+                  <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ p.mode || '—' }}</td>
+                  <td class="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">{{ p.reference || '—' }}</td>
+                  <td class="px-4 py-3 text-xs text-[var(--text-muted)] whitespace-nowrap">{{ p.paidAt || '—' }}</td>
                   <td class="px-4 py-3">
                     <span
                       class="text-xs font-semibold px-2.5 py-1 rounded-full"
@@ -176,7 +180,7 @@ interface SlotOption {
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                  <td colspan="8" class="px-4 py-10 text-center text-slate-500">
                     No payments found.
                   </td>
                 </tr>

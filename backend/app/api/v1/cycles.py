@@ -49,6 +49,21 @@ async def list_cycles(
             ).scalar_one()
             or 0
         )
+        paid_sum = float(
+            (
+                await db.execute(
+                    select(func.coalesce(func.sum(Payment.amount_paid), 0)).where(
+                        Payment.cycle_id == c.id
+                    )
+                )
+            ).scalar_one()
+            or 0
+        )
+        computed_target = (
+            float(c.group.installment_amount) * int(c.group.total_slots)
+            if c.group and c.group.installment_amount and c.group.total_slots
+            else float(c.total_due)
+        )
         ui_status = (
             "CLOSED"
             if c.status in ("CLOSED", "DRAW_DONE", "COLLECTED")
@@ -61,8 +76,8 @@ async def list_cycles(
                 "groupName": c.group.name if c.group else "BISI Group",
                 "cycleNumber": c.cycle_number,
                 "dueDate": c.due_date.strftime("%d %b %Y"),
-                "collected": float(c.total_collected),
-                "target": float(c.total_due),
+                "collected": paid_sum,
+                "target": computed_target,
                 "paidSlots": paid_cnt,
                 "totalSlots": c.group.total_slots if c.group else 0,
                 "status": ui_status,

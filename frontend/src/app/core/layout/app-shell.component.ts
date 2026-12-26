@@ -3,12 +3,24 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthStore } from '../auth/auth.store';
 import { ThemeService } from '../services/theme.service';
 import { NotificationService } from '../services/notification.service';
+import { I18nService, AppLang } from '../services/i18n.service';
 import { PwaUpdateService } from '../services/pwa-update.service';
 
+type NavIcon =
+  | 'dashboard'
+  | 'groups'
+  | 'cycles'
+  | 'payments'
+  | 'draws'
+  | 'payouts'
+  | 'members'
+  | 'notifications'
+  | 'reports';
+
 interface NavItem {
-  label: string;
+  labelKey: string;
   path: string;
-  icon: string;
+  icon: NavIcon;
   adminOnly?: boolean;
   mobilePrimary?: boolean;
 }
@@ -41,8 +53,38 @@ interface NavItem {
               routerLinkActive="bg-[var(--accent-soft)] text-[var(--accent)] font-semibold"
               class="flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-colors"
             >
-              <span class="text-base w-5 text-center" aria-hidden="true">{{ item.icon }}</span>
-              <span>{{ item.label }}</span>
+              <span class="w-5 h-5 shrink-0 flex items-center justify-center" aria-hidden="true">
+                @switch (item.icon) {
+                  @case ('dashboard') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                  }
+                  @case ('groups') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  }
+                  @case ('cycles') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                  }
+                  @case ('payments') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                  }
+                  @case ('draws') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20"/><path d="M2 12h20"/><path d="m4.93 4.93 14.14 14.14"/><path d="m19.07 4.93-14.14 14.14"/></svg>
+                  }
+                  @case ('payouts') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                  }
+                  @case ('members') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v2"/><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg>
+                  }
+                  @case ('notifications') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                  }
+                  @case ('reports') {
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                  }
+                }
+              </span>
+              <span>{{ i18n.t(item.labelKey) }}</span>
             </a>
           }
         </nav>
@@ -67,9 +109,16 @@ interface NavItem {
             class="w-full mt-1 btn-secondary text-rose-600 dark:text-rose-400"
             (click)="logout()"
           >
-            <span>🚪</span>
-            <span>Sign out</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span>{{ i18n.t('nav.signout') }}</span>
           </button>
+          <div class="mt-2.5 px-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--text-muted)]">
+            <a routerLink="/privacy-policy" class="hover:text-[var(--text-primary)] transition-colors">{{ i18n.t('nav.privacy') }}</a>
+            <span aria-hidden="true">·</span>
+            <a routerLink="/terms" class="hover:text-[var(--text-primary)] transition-colors">{{ i18n.t('nav.terms') }}</a>
+            <span aria-hidden="true">·</span>
+            <a routerLink="/contact" class="hover:text-[var(--text-primary)] transition-colors">{{ i18n.t('nav.contact') }}</a>
+          </div>
         </div>
       </aside>
 
@@ -108,17 +157,37 @@ interface NavItem {
           </div>
 
           <div class="hidden md:block text-xs text-[var(--text-muted)]">
-            Welcome back, <span class="font-semibold text-[var(--text-primary)]">{{ auth.userName() }}</span>
+            {{ i18n.t('topbar.welcome') }}, <span class="font-semibold text-[var(--text-primary)]">{{ auth.userName() }}</span>
           </div>
 
           <div class="flex items-center gap-1.5">
+            <!-- EN / HI / MR Language Switcher -->
+            <div class="hidden sm:inline-flex items-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-muted)] p-0.5 text-[11px] font-bold">
+              @for (code of langs; track code) {
+                <button
+                  type="button"
+                  (click)="i18n.setLang(code)"
+                  class="px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                  [class]="i18n.lang() === code
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
+                >
+                  {{ code }}
+                </button>
+              }
+            </div>
+
             <button
               type="button"
               class="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--bg-muted)] transition-colors cursor-pointer"
               (click)="theme.toggle()"
               [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
             >
-              {{ theme.isDark() ? '☀️' : '🌙' }}
+              @if (theme.isDark()) {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              } @else {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+              }
             </button>
 
             <a
@@ -126,10 +195,10 @@ interface NavItem {
               class="relative min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center hover:bg-[var(--bg-muted)] transition-colors"
               aria-label="Notifications"
             >
-              <span>🔔</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
               @if (notify.unreadCount() > 0) {
-                <span class="absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {{ notify.unreadCount() }}
+                <span class="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-600 text-white text-[10px] leading-none font-bold flex items-center justify-center ring-2 ring-[var(--bg-surface)]">
+                  {{ notify.unreadCount() > 99 ? '99+' : notify.unreadCount() }}
                 </span>
               }
             </a>
@@ -140,7 +209,11 @@ interface NavItem {
               (click)="mobileMenuOpen.set(!mobileMenuOpen())"
               aria-label="Toggle menu"
             >
-              {{ mobileMenuOpen() ? '✕' : '☰' }}
+              @if (mobileMenuOpen()) {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              } @else {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+              }
             </button>
           </div>
         </header>
@@ -155,8 +228,38 @@ interface NavItem {
                 class="flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-sm text-[var(--text-secondary)]"
                 (click)="mobileMenuOpen.set(false)"
               >
-                <span>{{ item.icon }}</span>
-                <span>{{ item.label }}</span>
+                <span class="w-5 h-5 shrink-0 flex items-center justify-center" aria-hidden="true">
+                  @switch (item.icon) {
+                    @case ('dashboard') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                    }
+                    @case ('groups') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    }
+                    @case ('cycles') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                    }
+                    @case ('payments') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                    }
+                    @case ('draws') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20"/><path d="M2 12h20"/><path d="m4.93 4.93 14.14 14.14"/><path d="m19.07 4.93-14.14 14.14"/></svg>
+                    }
+                    @case ('payouts') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                    }
+                    @case ('members') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v2"/><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg>
+                    }
+                    @case ('notifications') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    }
+                    @case ('reports') {
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                    }
+                  }
+                </span>
+                <span>{{ i18n.t(item.labelKey) }}</span>
               </a>
             }
             <button
@@ -164,7 +267,8 @@ interface NavItem {
               class="mt-2 btn-secondary text-rose-600 dark:text-rose-400"
               (click)="logout()"
             >
-              🚪 Sign out
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+              <span>{{ i18n.t('nav.signout') }}</span>
             </button>
           </div>
         }
@@ -186,8 +290,38 @@ interface NavItem {
             routerLinkActive="text-[var(--accent)]"
             class="flex flex-col items-center justify-center min-h-[56px] min-w-[60px] px-2 text-[11px] font-medium text-[var(--text-muted)] gap-0.5"
           >
-            <span class="text-lg leading-none">{{ item.icon }}</span>
-            <span>{{ item.label }}</span>
+            <span class="w-5 h-5 flex items-center justify-center" aria-hidden="true">
+              @switch (item.icon) {
+                @case ('dashboard') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                }
+                @case ('groups') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                }
+                @case ('cycles') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                }
+                @case ('payments') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                }
+                @case ('draws') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2v20"/><path d="M2 12h20"/><path d="m4.93 4.93 14.14 14.14"/><path d="m19.07 4.93-14.14 14.14"/></svg>
+                }
+                @case ('payouts') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+                }
+                @case ('members') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v2"/><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg>
+                }
+                @case ('notifications') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                }
+                @case ('reports') {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                }
+              }
+            </span>
+            <span>{{ i18n.t(item.labelKey) }}</span>
           </a>
         }
       </nav>
@@ -198,22 +332,23 @@ export class AppShellComponent {
   readonly auth = inject(AuthStore);
   readonly theme = inject(ThemeService);
   readonly notify = inject(NotificationService);
+  readonly i18n = inject(I18nService);
+  readonly langs: AppLang[] = ['EN', 'HI', 'MR'];
   readonly pwa = inject(PwaUpdateService);
   private readonly router = inject(Router);
 
   readonly mobileMenuOpen = signal(false);
 
   private readonly navItems: NavItem[] = [
-    { label: 'Dashboard', path: '/dashboard', icon: '📊', mobilePrimary: true },
-    { label: 'BISI Groups', path: '/bisi-groups', icon: '👥', mobilePrimary: true },
-    { label: 'Cycles', path: '/cycles', icon: '📅' },
-    { label: 'Payments', path: '/payments', icon: '💳', mobilePrimary: true },
-    { label: 'Lucky Draw', path: '/lucky-draw', icon: '🎡', mobilePrimary: true },
-    { label: 'Payouts', path: '/payouts', icon: '💰' },
-    { label: 'Members', path: '/members', icon: '📇', adminOnly: true },
-    { label: 'Notifications', path: '/notifications', icon: '🔔' },
-    { label: 'Reports', path: '/reports', icon: '📈', adminOnly: true },
-    { label: 'My Profile', path: '/profile', icon: '👤' },
+    { labelKey: 'nav.dashboard', path: '/dashboard', icon: 'dashboard', mobilePrimary: true },
+    { labelKey: 'nav.groups', path: '/bisi-groups', icon: 'groups', mobilePrimary: true },
+    { labelKey: 'nav.cycles', path: '/cycles', icon: 'cycles' },
+    { labelKey: 'nav.payments', path: '/payments', icon: 'payments', mobilePrimary: true },
+    { labelKey: 'nav.draws', path: '/lucky-draw', icon: 'draws', mobilePrimary: true },
+    { labelKey: 'nav.payouts', path: '/payouts', icon: 'payouts' },
+    { labelKey: 'nav.members', path: '/members', icon: 'members', adminOnly: true },
+    { labelKey: 'nav.notifications', path: '/notifications', icon: 'notifications' },
+    { labelKey: 'nav.reports', path: '/reports', icon: 'reports', adminOnly: true },
   ];
 
   readonly visibleNavItems = computed(() =>
@@ -223,6 +358,10 @@ export class AppShellComponent {
   readonly mobileNavItems = computed(() =>
     this.visibleNavItems().filter((item) => item.mobilePrimary)
   );
+
+  constructor() {
+    this.notify.refreshUnreadCount();
+  }
 
   logout(): void {
     this.auth.logout();

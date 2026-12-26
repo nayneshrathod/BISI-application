@@ -9,7 +9,7 @@ import { ApiService } from '../../core/services/api.service';
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-4xl mx-auto animate-fade-in">
+    <div class="space-y-6 w-full">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">My Profile &amp; KYC</h1>
@@ -29,20 +29,20 @@ import { ApiService } from '../../core/services/api.service';
             class="min-h-[42px] px-4 rounded-xl text-sm font-semibold transition-colors"
             [class]="isEditing()
               ? 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-              : 'bg-[#059669] hover:bg-[#047857] text-white'"
+              : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'"
           >
             {{ isEditing() ? 'Cancel Edit' : '✎ Edit Profile' }}
           </button>
         </div>
       </div>
 
-      <form (ngSubmit)="saveProfile()" class="space-y-6">
+      <form (ngSubmit)="saveProfile()" class="space-y-6 w-full">
         <!-- Photo & Identity -->
         <section class="card-surface p-5 space-y-4">
           <h2 class="text-base font-bold text-slate-900 dark:text-white">Personal Details</h2>
 
           <div class="flex items-center gap-4">
-            <div class="w-16 h-16 rounded-2xl bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-xl font-bold overflow-hidden border border-teal-200 dark:border-teal-800">
+            <div class="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-xl font-bold overflow-hidden border border-[var(--border-color)]">
               @if (photoPreview()) {
                 <img [src]="photoPreview()" alt="Profile photo" class="w-full h-full object-cover" />
               } @else {
@@ -111,7 +111,7 @@ import { ApiService } from '../../core/services/api.service';
           </div>
 
           <label class="inline-flex items-center gap-2.5 text-sm font-medium text-slate-800 dark:text-slate-100 cursor-pointer">
-            <input type="checkbox" [(ngModel)]="declarationAccepted" name="declarationAccepted" [disabled]="!isEditing()" class="w-4 h-4 accent-[#059669]" />
+            <input type="checkbox" [(ngModel)]="declarationAccepted" name="declarationAccepted" [disabled]="!isEditing()" class="w-4 h-4 accent-[var(--accent)]" />
             I accept the Self-Declaration terms *
           </label>
 
@@ -122,7 +122,7 @@ import { ApiService } from '../../core/services/api.service';
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Or Upload Signature Image</label>
-              <label class="flex items-center justify-center min-h-[44px] px-3 rounded-xl border border-dashed border-slate-400 dark:border-slate-600 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-teal-500">
+              <label class="flex items-center justify-center min-h-[44px] px-3 rounded-xl border border-dashed border-slate-400 dark:border-slate-600 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-[var(--accent)]">
                 {{ signatureFileName() || 'Upload Signature (PNG/JPG)' }}
                 <input type="file" accept="image/*" [disabled]="!isEditing()" (change)="onSignatureSelected($event)" class="hidden" />
               </label>

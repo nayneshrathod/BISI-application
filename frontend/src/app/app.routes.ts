@@ -94,6 +94,24 @@ export const routes: Routes = [
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),
         title: 'My Profile & KYC — BISI Manager',
       },
+      {
+        path: 'privacy-policy',
+        loadComponent: () =>
+          import('./features/legal/privacy-policy.component').then((m) => m.PrivacyPolicyComponent),
+        title: 'Privacy Policy — BISI Manager',
+      },
+      {
+        path: 'terms',
+        loadComponent: () =>
+          import('./features/legal/terms.component').then((m) => m.TermsComponent),
+        title: 'Terms & Conditions — BISI Manager',
+      },
+      {
+        path: 'contact',
+        loadComponent: () =>
+          import('./features/legal/contact.component').then((m) => m.ContactComponent),
+        title: 'Contact Us — BISI Manager',
+      },
     ],
   },
   {

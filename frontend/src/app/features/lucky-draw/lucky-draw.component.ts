@@ -60,7 +60,7 @@ interface DrawsOverviewResponse {
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+    <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Lucky Draw Studio</h1>
@@ -97,7 +97,7 @@ interface DrawsOverviewResponse {
           </div>
           <div class="card-surface p-4">
             <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Completed</p>
-            <p class="text-2xl font-bold text-[#047857] dark:text-[#059669] mt-1">{{ history().length }}</p>
+            <p class="text-2xl font-bold text-[var(--accent)] mt-1">{{ history().length }}</p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ overallProgress() }}% done</p>
           </div>
           <div class="card-surface p-4">
@@ -182,7 +182,7 @@ interface DrawsOverviewResponse {
                 type="button"
                 (click)="runRandomDraw()"
                 [disabled]="spinning() || eligibleSlots().length === 0 || !canRunDraw() || !ag.nextCycleId"
-                class="w-full max-w-xs min-h-[48px] rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-50 text-white font-semibold shadow-md transition-colors"
+                class="w-full max-w-xs min-h-[48px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white font-semibold shadow-md transition-colors"
               >
                 {{ spinning() ? 'Selecting Winner...' : canRunDraw() ? '🎲 Run Fair Random Draw' : '🔒 Locked Until Draw Date' }}
               </button>
@@ -245,7 +245,7 @@ interface DrawsOverviewResponse {
                     </div>
                     <div class="p-2 rounded-lg bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/70">
                       <p class="text-slate-500 dark:text-slate-400">Done</p>
-                      <p class="text-base font-bold text-[#047857] dark:text-[#059669]">{{ history().length }}</p>
+                      <p class="text-base font-bold text-[var(--accent)]">{{ history().length }}</p>
                     </div>
                     <div class="p-2 rounded-lg bg-white dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/70">
                       <p class="text-slate-500 dark:text-slate-400">Remaining</p>
@@ -272,7 +272,7 @@ interface DrawsOverviewResponse {
                   <button
                     type="submit"
                     [disabled]="!manualSlotId || !offlineDrawAllowed() || saving()"
-                    class="w-full min-h-[44px] rounded-xl border border-[#059669] text-[#047857] dark:text-[#059669] hover:bg-teal-50 dark:hover:bg-teal-950/40 font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    class="w-full min-h-[44px] rounded-xl border border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent-soft)] font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
                     {{ offlineDrawAllowed() ? (saving() ? 'Saving...' : 'Save Offline Winner') : '🔒 All Expected Draws Completed' }}
                   </button>

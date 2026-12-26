@@ -34,7 +34,7 @@ interface MemberOption {
   imports: [CurrencyPipe, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+    <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">BISI Groups</h1>
@@ -46,26 +46,46 @@ interface MemberOption {
           <button
             type="button"
             (click)="openDrawer()"
-            class="min-h-[44px] px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold transition-colors"
+            class="btn-primary"
           >
             + Create BISI Group
           </button>
         }
       </div>
 
-      <div class="flex flex-wrap gap-2">
-        @for (s of ['ALL', 'ACTIVE', 'COMPLETED', 'DRAFT']; track s) {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          @for (s of ['ALL', 'ACTIVE', 'COMPLETED', 'DRAFT']; track s) {
+            <button
+              type="button"
+              (click)="statusFilter.set(s)"
+              class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer"
+              [class]="statusFilter() === s
+                ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
+                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-[var(--accent)]'"
+            >
+              {{ s === 'ALL' ? 'All Groups' : s }}
+            </button>
+          }
+        </div>
+        <div class="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-1 gap-1">
           <button
             type="button"
-            (click)="statusFilter.set(s)"
-            class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors"
-            [class]="statusFilter() === s
-              ? 'bg-[#059669] text-white border-[#059669]'
-              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-teal-500'"
+            (click)="viewMode.set('CARD')"
+            class="min-h-[32px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+            [class]="viewMode() === 'CARD' ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
           >
-            {{ s === 'ALL' ? 'All Groups' : s }}
+            Cards
           </button>
-        }
+          <button
+            type="button"
+            (click)="viewMode.set('TABLE')"
+            class="min-h-[32px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+            [class]="viewMode() === 'TABLE' ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'"
+          >
+            Rows
+          </button>
+        </div>
       </div>
 
       @if (errorMsg()) {
@@ -84,6 +104,57 @@ interface MemberOption {
             </div>
           }
         </div>
+      } @else if (viewMode() === 'TABLE') {
+        <div class="card-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-[var(--bg-muted)] text-xs uppercase tracking-wide text-[var(--text-muted)]">
+                <tr>
+                  <th class="px-4 py-3">Group Name</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Frequency</th>
+                  <th class="px-4 py-3 text-right">Installment</th>
+                  <th class="px-4 py-3 text-right">Pool Value</th>
+                  <th class="px-4 py-3">Slots / Cycle</th>
+                  <th class="px-4 py-3">Timeline</th>
+                  <th class="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border-color)]">
+                @for (group of filteredGroups(); track group.id) {
+                  <tr class="hover:bg-[var(--bg-muted)]/60">
+                    <td class="px-4 py-3 font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                      <a [routerLink]="['/bisi-groups', group.id]" class="hover:text-[var(--accent)]">{{ group.name }}</a>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <span
+                        class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                        [class]="{
+                          'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300': group.status === 'ACTIVE',
+                          'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300': group.status === 'COMPLETED',
+                          'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300': group.status === 'DRAFT'
+                        }"
+                      >{{ group.status }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">{{ group.frequency }}</td>
+                    <td class="px-4 py-3 text-right font-mono text-[var(--text-primary)] whitespace-nowrap">{{ group.monthlyAmount | currency:'INR':'symbol':'1.0-0' }}</td>
+                    <td class="px-4 py-3 text-right font-mono font-semibold text-[var(--accent)] whitespace-nowrap">{{ group.totalPool | currency:'INR':'symbol':'1.0-0' }}</td>
+                    <td class="px-4 py-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">{{ group.totalSlots }} slots • C{{ group.currentCycle }}/{{ group.totalCycles }}</td>
+                    <td class="px-4 py-3 text-xs text-[var(--text-muted)] whitespace-nowrap">{{ group.startDate }} → {{ group.endDate }}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                      <a [routerLink]="['/bisi-groups', group.id]" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors">Open</a>
+                      @if (isAdmin()) {
+                        <button type="button" (click)="openDrawer(group)" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">Edit</button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="8" class="px-4 py-10 text-center text-[var(--text-muted)]">No BISI groups found in database.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       } @else {
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (group of filteredGroups(); track group.id) {
@@ -92,7 +163,7 @@ interface MemberOption {
                 <div class="flex items-start justify-between gap-2 mb-3">
                   <a
                     [routerLink]="['/bisi-groups', group.id]"
-                    class="text-lg font-bold text-slate-900 dark:text-white hover:text-[#059669] dark:hover:text-[#059669]"
+                    class="text-lg font-bold text-slate-900 dark:text-white hover:text-[var(--accent)]"
                   >
                     {{ group.name }}
                   </a>
@@ -115,7 +186,7 @@ interface MemberOption {
                   </div>
                   <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                     <p class="text-xs text-slate-500 dark:text-slate-400">Pool Value</p>
-                    <p class="font-semibold text-[#059669] dark:text-[#059669]">{{ group.totalPool | currency:'INR':'symbol':'1.0-0' }}</p>
+                    <p class="font-semibold text-[var(--accent)]">{{ group.totalPool | currency:'INR':'symbol':'1.0-0' }}</p>
                   </div>
                 </div>
 
@@ -214,6 +285,27 @@ interface MemberOption {
                     <option value="ARCHIVED">ARCHIVED</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+                <textarea
+                  [(ngModel)]="formDescription"
+                  name="description"
+                  rows="2"
+                  placeholder="Optional group notes or rules..."
+                  class="input-field"
+                ></textarea>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">WhatsApp Group Link</label>
+                <input
+                  [(ngModel)]="formWhatsappLink"
+                  name="whatsappGroupLink"
+                  type="url"
+                  placeholder="https://chat.whatsapp.com/..."
+                  class="input-field"
+                />
               </div>
 
               @if (!editingId()) {
@@ -338,11 +430,23 @@ interface MemberOption {
                     <p class="text-xs py-3 text-center rounded-xl border border-dashed" style="color: var(--text-secondary); border-color: var(--border-color)">
                       No existing members found. Click "+ Create New Member" to add one.
                     </p>
-                  } @else {
+      } @else {
                     <div
                       class="max-h-48 overflow-y-auto rounded-xl border divide-y"
                       style="background-color: var(--bg-surface); border-color: var(--border-color)"
                     >
+                      <label
+                        class="flex items-center gap-3 px-3 py-2 cursor-pointer text-xs font-semibold uppercase tracking-wide sticky top-0 z-10"
+                        style="background-color: var(--bg-muted); color: var(--text-secondary); border-color: var(--border-color)"
+                      >
+                        <input
+                          type="checkbox"
+                          [checked]="allMembersSelected()"
+                          (change)="toggleSelectAllMembers()"
+                          class="h-4 w-4 rounded accent-[var(--accent)]"
+                        />
+                        <span>Select All (up to {{ formSlots }} slots)</span>
+                      </label>
                       @for (member of availableMembers(); track member.id) {
                         <label
                           class="flex items-center gap-3 px-3 py-2 cursor-pointer text-sm hover:opacity-90"
@@ -353,7 +457,7 @@ interface MemberOption {
                             [checked]="isMemberSelected(member.id)"
                             [disabled]="!isMemberSelected(member.id) && selectedMemberIds().length >= formSlots"
                             (change)="toggleMemberSelection(member.id)"
-                            class="h-4 w-4 rounded accent-[#059669] disabled:opacity-40"
+                            class="h-4 w-4 rounded accent-[var(--accent)] disabled:opacity-40"
                           />
                           <div class="min-w-0 flex-1">
                             <p class="font-medium truncate" style="color: var(--text-primary)">{{ member.fullName }}</p>
@@ -397,6 +501,7 @@ export class BisiGroupsListComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly errorMsg = signal('');
   protected readonly statusFilter = signal<string>('ALL');
+  protected readonly viewMode = signal<'CARD' | 'TABLE'>('TABLE');
 
   protected readonly filteredGroups = computed(() => {
     const s = this.statusFilter();
@@ -418,6 +523,8 @@ export class BisiGroupsListComponent implements OnInit {
   protected newMemberEmail = '';
   protected newMemberPassword = '';
   protected newMemberLang: 'EN' | 'HI' | 'MR' = 'EN';
+  protected formDescription = '';
+  protected formWhatsappLink = '';
 
   protected formName = '';
   protected formMonthly = 10000;
@@ -477,6 +584,8 @@ export class BisiGroupsListComponent implements OnInit {
       this.formStartDate = group.startDate;
       this.formGraceDays = group.graceDays;
       this.formStatus = group.status;
+      this.formDescription = String((group as unknown as Record<string, unknown>)['description'] ?? '');
+      this.formWhatsappLink = String((group as unknown as Record<string, unknown>)['whatsappGroupLink'] ?? '');
     } else {
       this.editingId.set(null);
       this.formName = '';
@@ -486,6 +595,8 @@ export class BisiGroupsListComponent implements OnInit {
       this.formStartDate = new Date().toISOString().slice(0, 10);
       this.formGraceDays = 3;
       this.formStatus = 'ACTIVE';
+      this.formDescription = '';
+      this.formWhatsappLink = '';
       this.selectedMemberIds.set([]);
       this.showInlineMemberForm.set(false);
       this.inlineMemberError.set('');
@@ -502,8 +613,8 @@ export class BisiGroupsListComponent implements OnInit {
         const seen = new Set<string>();
         const unique: MemberOption[] = [];
         for (const r of Array.isArray(rows) ? rows : []) {
-          const fullName = String(r['member_name'] ?? r['full_name'] ?? r['name'] ?? '').trim();
-          const phone = String(r['member_phone'] ?? r['phone'] ?? '').trim();
+          const fullName = String(r['memberName'] ?? r['member_name'] ?? r['full_name'] ?? r['name'] ?? '').trim();
+          const phone = String(r['phone'] ?? r['member_phone'] ?? '').trim();
           const id = String(r['member_id'] ?? r['user_id'] ?? r['id'] ?? phone ?? fullName).trim();
           if (!id || !fullName || seen.has(id)) continue;
           seen.add(id);
@@ -526,6 +637,23 @@ export class BisiGroupsListComponent implements OnInit {
 
   protected isMemberSelected(id: string): boolean {
     return this.selectedMemberIds().includes(id);
+  }
+
+  protected allMembersSelected(): boolean {
+    const avail = this.availableMembers();
+    if (avail.length === 0) return false;
+    const cap = Math.min(avail.length, Math.max(0, Number(this.formSlots) || avail.length));
+    return this.selectedMemberIds().length >= cap;
+  }
+
+  protected toggleSelectAllMembers(): void {
+    if (this.allMembersSelected()) {
+      this.selectedMemberIds.set([]);
+      return;
+    }
+    const max = Math.max(0, Number(this.formSlots) || 0);
+    const ids = this.availableMembers().slice(0, max > 0 ? max : undefined).map((m) => m.id);
+    this.selectedMemberIds.set(ids);
   }
 
   protected toggleMemberSelection(id: string): void {
@@ -606,6 +734,8 @@ export class BisiGroupsListComponent implements OnInit {
       start_date: this.formStartDate,
       grace_period_days: this.formGraceDays,
       status: this.formStatus,
+      description: this.formDescription.trim() || null,
+      whatsapp_group_link: this.formWhatsappLink.trim() || null,
     };
     if (!id && this.selectedMemberIds().length > 0) {
       payload['member_ids'] = this.selectedMemberIds();

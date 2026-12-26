@@ -54,7 +54,7 @@ interface PayoutsOverviewResponse {
   imports: [CurrencyPipe, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
+    <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Split Payouts</h1>
@@ -180,29 +180,57 @@ interface PayoutsOverviewResponse {
           }
 
           <form (ngSubmit)="savePayout()" class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Cash -->
+            <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Cash (₹)</label>
+                <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Cash (₹)</label>
                 <input [ngModel]="cashAmount()" (ngModelChange)="cashAmount.set(+$event || 0)" name="cash" type="number" min="0" class="input-field" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">UPI (₹)</label>
+                <label class="block text-xs font-medium text-[var(--text-muted)] mb-1">Cash Date</label>
+                <input [(ngModel)]="cashDate" name="cashDate" type="date" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[var(--text-muted)] mb-1">Receipt / Ref (optional)</label>
+                <input [(ngModel)]="cashRef" name="cashRef" placeholder="Cash receipt no." class="input-field" />
+              </div>
+            </div>
+
+            <!-- UPI -->
+            <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">UPI (₹)</label>
                 <input [ngModel]="upiAmount()" (ngModelChange)="upiAmount.set(+$event || 0)" name="upi" type="number" min="0" class="input-field" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bank Transfer (₹)</label>
-                <input [ngModel]="bankAmount()" (ngModelChange)="bankAmount.set(+$event || 0)" name="bank" type="number" min="0" class="input-field" />
+                <label class="block text-xs font-medium text-[var(--text-muted)] mb-1">UPI Date</label>
+                <input [(ngModel)]="upiDate" name="upiDate" type="date" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[var(--text-muted)] mb-1">UPI Txn / UTR ID</label>
+                <input [(ngModel)]="upiRef" name="upiRef" placeholder="e.g. 423198765432" class="input-field" />
               </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+            <!-- Bank Transfer -->
+            <div class="p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">UTR / Reference</label>
-                <input [(ngModel)]="utr" name="utr" placeholder="Transaction reference" class="input-field" />
+                <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">Bank Transfer (₹)</label>
+                <input [ngModel]="bankAmount()" (ngModelChange)="bankAmount.set(+$event || 0)" name="bank" type="number" min="0" class="input-field" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notes</label>
-                <input [(ngModel)]="notes" name="notes" placeholder="Disbursement notes" class="input-field" />
+                <label class="block text-xs font-medium text-[var(--text-muted)] mb-1">Bank Date</label>
+                <input [(ngModel)]="bankDate" name="bankDate" type="date" class="input-field" />
               </div>
+              <div>
+                <label class="block text-xs font-medium text-[var(--text-muted)] mb-1">Bank Txn / UTR ID</label>
+                <input [(ngModel)]="bankRef" name="bankRef" placeholder="e.g. NEFT/IMPS Ref" class="input-field" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-[var(--text-secondary)] mb-1">Notes</label>
+              <input [(ngModel)]="notes" name="notes" placeholder="Disbursement notes" class="input-field" />
             </div>
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700/80">
               <button type="button" (click)="formOpen.set(false)" class="btn-secondary px-6">
@@ -246,7 +274,7 @@ interface PayoutsOverviewResponse {
                 </p>
               </div>
               <div class="flex items-center gap-2 self-start sm:self-auto">
-                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#047857]/15 text-[#047857] dark:bg-[#047857]/30 dark:text-pink-200">
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                   {{ p.status }}
                 </span>
                 <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
@@ -287,6 +315,14 @@ interface PayoutsOverviewResponse {
               <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
                 <span class="text-slate-500 dark:text-slate-400">Bank Transfer</span>
                 <span class="font-semibold text-slate-900 dark:text-white">{{ v.bankAmount | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Total Paid</span>
+                <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ (v.cashAmount + v.upiAmount + v.bankAmount) | currency:'INR':'symbol':'1.0-0' }}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
+                <span class="text-slate-500 dark:text-slate-400">Remaining Balance</span>
+                <span class="font-bold text-amber-600 dark:text-amber-400">{{ (v.potAmount - (v.cashAmount + v.upiAmount + v.bankAmount)) | currency:'INR':'symbol':'1.0-0' }}</span>
               </div>
               <div class="flex justify-between py-1.5 border-b border-slate-200 dark:border-slate-800">
                 <span class="text-slate-500 dark:text-slate-400">UTR / Reference</span>
@@ -333,6 +369,12 @@ export class PayoutsComponent implements OnInit {
   protected readonly bankAmount = signal(0);
   protected utr = '';
   protected notes = '';
+  protected cashDate = new Date().toISOString().slice(0, 10);
+  protected cashRef = '';
+  protected upiDate = new Date().toISOString().slice(0, 10);
+  protected upiRef = '';
+  protected bankDate = new Date().toISOString().slice(0, 10);
+  protected bankRef = '';
 
   protected readonly splitTotal = computed(() => this.cashAmount() + this.upiAmount() + this.bankAmount());
   protected readonly remaining = computed(() => this.targetPool() - this.splitTotal());

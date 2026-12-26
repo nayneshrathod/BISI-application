@@ -42,7 +42,7 @@ interface MemberSlot {
   imports: [FormsModule, CurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in">
+    <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Members &amp; Slots</h1>
@@ -64,7 +64,7 @@ interface MemberSlot {
       @if (successMessage()) {
         <div
           class="rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2"
-          style="background-color: var(--bg-surface); border-color: #059669; color: var(--text-primary);"
+          style="background-color: var(--bg-surface); border-color: var(--accent); color: var(--text-primary);"
         >
           <span>{{ successMessage() }}</span>
           <button
@@ -87,7 +87,7 @@ interface MemberSlot {
               (click)="selectedGroup.set(g)"
               class="min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-colors border"
               [class]="selectedGroup() === g
-                ? 'bg-[#059669] text-white border-[#059669]'
+                ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-teal-500'"
             >
               {{ g }}
@@ -128,7 +128,7 @@ interface MemberSlot {
                 >
                   <td class="px-4 py-3">
                     <div class="flex items-center gap-3">
-                      <div class="w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-xs font-bold overflow-hidden shrink-0 border border-teal-200 dark:border-teal-800">
+                      <div class="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-xs font-bold overflow-hidden shrink-0 border border-[var(--border-color)]">
                         @if (m.avatarUrl) {
                           <img [src]="m.avatarUrl" [alt]="m.memberName" class="w-full h-full object-cover" />
                         } @else {
@@ -143,7 +143,7 @@ interface MemberSlot {
                   </td>
                   <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ m.groupName }}</td>
                   <td class="px-4 py-3">
-                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)]">
                       #{{ m.slotNo }}
                     </span>
                   </td>
@@ -214,7 +214,7 @@ interface MemberSlot {
           <div class="w-full max-w-md card-surface p-6 shadow-2xl space-y-4">
             <div class="flex items-start justify-between">
               <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-[#047857] dark:text-teal-300 flex items-center justify-center text-sm font-bold overflow-hidden shrink-0 border border-teal-200 dark:border-teal-800">
+                <div class="w-12 h-12 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-sm font-bold overflow-hidden shrink-0 border border-[var(--border-color)]">
                   @if (d.avatarUrl) {
                     <img [src]="d.avatarUrl" [alt]="d.memberName" class="w-full h-full object-cover" />
                   } @else {
@@ -476,7 +476,7 @@ interface MemberSlot {
                 </button>
                 <button
                   type="submit"
-                  class="flex-1 min-h-[44px] rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold"
+                  class="flex-1 btn-primary"
                 >
                   Confirm Transfer
                 </button>

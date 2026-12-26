@@ -82,7 +82,7 @@ interface PayoutReportRow {
     }
   `],
   template: `
-    <div class="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+    <div class="space-y-6">
       <!-- Print-only A4 Header -->
       <div class="print-only border-b-2 border-slate-900 pb-3 mb-4">
         <div class="flex items-start justify-between">
