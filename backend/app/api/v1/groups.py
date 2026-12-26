@@ -197,7 +197,17 @@ async def get_group_detail(
             ).scalar_one()
             or 0
         )
-        total_collected += float(c.total_collected)
+        cycle_paid_sum = float(
+            (
+                await db.execute(
+                    select(func.coalesce(func.sum(Payment.amount_paid), 0)).where(
+                        Payment.cycle_id == c.id
+                    )
+                )
+            ).scalar_one()
+            or 0
+        )
+        total_collected += cycle_paid_sum
         cycles_out.append(
             {
                 "id": str(c.id),
@@ -209,7 +219,10 @@ async def get_group_detail(
             }
         )
 
-    total_paid_out = sum(float(p.net_payout) for p in payouts)
+    total_paid_out = sum(
+        float(p.cash_amount or 0) + float(p.upi_amount or 0) + float(p.bank_amount or 0)
+        for p in payouts
+    )
     pool_amount = float(group.installment_amount) * group.total_slots
     eligible_left = sum(1 for s in slots if not s.has_won and s.status == "ACTIVE")
 

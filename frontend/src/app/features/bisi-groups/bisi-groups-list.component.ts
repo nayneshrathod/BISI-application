@@ -248,18 +248,18 @@ interface MemberOption {
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Installment (₹)</label>
-                  <input [(ngModel)]="formMonthly" name="monthly" type="number" min="1" required class="input-field" />
+                  <input [(ngModel)]="formMonthly" name="monthly" type="number" min="1" required [disabled]="isLockedGroup()" class="input-field disabled:opacity-60 disabled:cursor-not-allowed" />
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Total Slots</label>
-                  <input [(ngModel)]="formSlots" name="slots" type="number" min="2" required class="input-field" />
+                  <input [(ngModel)]="formSlots" name="slots" type="number" min="2" required [disabled]="isLockedGroup()" class="input-field disabled:opacity-60 disabled:cursor-not-allowed" />
                 </div>
               </div>
 
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Frequency</label>
-                  <select [(ngModel)]="formFrequency" name="frequency" class="input-field">
+                  <select [(ngModel)]="formFrequency" name="frequency" [disabled]="isLockedGroup()" class="input-field disabled:opacity-60 disabled:cursor-not-allowed">
                     <option value="MONTHLY">Monthly</option>
                     <option value="BIWEEKLY">Bi-Weekly</option>
                     <option value="WEEKLY">Weekly</option>
@@ -267,7 +267,7 @@ interface MemberOption {
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Start Date</label>
-                  <input [(ngModel)]="formStartDate" name="startDate" type="date" required class="input-field" />
+                  <input [(ngModel)]="formStartDate" name="startDate" type="date" required [disabled]="isLockedGroup()" class="input-field disabled:opacity-60 disabled:cursor-not-allowed" />
                 </div>
               </div>
 
@@ -278,7 +278,7 @@ interface MemberOption {
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
-                  <select [(ngModel)]="formStatus" name="status" class="input-field">
+                  <select [(ngModel)]="formStatus" name="status" [disabled]="isLockedGroup()" class="input-field disabled:opacity-60 disabled:cursor-not-allowed">
                     <option value="ACTIVE">ACTIVE</option>
                     <option value="DRAFT">DRAFT</option>
                     <option value="COMPLETED">COMPLETED</option>
@@ -510,6 +510,9 @@ export class BisiGroupsListComponent implements OnInit {
 
   protected readonly drawerOpen = signal(false);
   protected readonly editingId = signal<string | null>(null);
+  protected isLockedGroup(): boolean {
+    return !!this.editingId() && (this.formStatus === 'ACTIVE' || this.formStatus === 'COMPLETED');
+  }
 
   protected readonly availableMembers = signal<MemberOption[]>([]);
   protected readonly selectedMemberIds = signal<string[]>([]);

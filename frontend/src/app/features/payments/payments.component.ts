@@ -218,6 +218,24 @@ interface SlotOption {
                   }
                 </select>
               </div>
+              @if (selectedSlotSummary(); as ss) {
+                <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border-color)] text-xs">
+                  <div>
+                    <p class="text-[var(--text-muted)]">Installment</p>
+                    <p class="font-bold font-mono text-[var(--text-primary)] mt-0.5">{{ ss.installment | currency:'INR':'symbol':'1.0-0' }}</p>
+                  </div>
+                  <div>
+                    <p class="text-[var(--text-muted)]">Paid So Far</p>
+                    <p class="font-bold font-mono text-[var(--success)] mt-0.5">{{ ss.paid | currency:'INR':'symbol':'1.0-0' }}</p>
+                  </div>
+                  <div>
+                    <p class="text-[var(--text-muted)]">Remaining</p>
+                    <p class="font-bold font-mono mt-0.5" [class]="ss.remaining > 0 ? 'text-[var(--warning)]' : 'text-[var(--success)]'">
+                      {{ ss.remaining | currency:'INR':'symbol':'1.0-0' }}
+                    </p>
+                  </div>
+                </div>
+              }
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Amount (₹)</label>
@@ -307,22 +325,45 @@ export class PaymentsComponent implements OnInit {
   protected newRef = '';
   protected newPaidDate = new Date().toISOString().slice(0, 10);
 
-  protected readonly groupOptions = computed(() =>
-    Array.from(new Set(this.payments().map((p) => p.groupName).filter(Boolean))).sort()
-  );
+  protected readonly groupOptions = computed(() => {
+    const names = new Set<string>();
+    for (const c of this.cycles()) if (c.groupName) names.add(c.groupName);
+    for (const p of this.payments()) if (p.groupName) names.add(p.groupName);
+    return Array.from(names).sort();
+  });
 
   protected readonly cycleOptions = computed(() => {
     const gf = this.groupFilter();
-    const nums = this.payments()
-      .filter((p) => gf === 'ALL' || p.groupName === gf)
-      .map((p) => String(p.cycleNo));
-    return Array.from(new Set(nums)).sort((a, b) => Number(a) - Number(b));
+    const nums = new Set<string>();
+    for (const c of this.cycles()) {
+      if (gf === 'ALL' || c.groupName === gf) nums.add(String(c.cycleNumber));
+    }
+    for (const p of this.payments()) {
+      if (gf === 'ALL' || p.groupName === gf) nums.add(String(p.cycleNo));
+    }
+    return Array.from(nums).sort((a, b) => Number(a) - Number(b));
   });
 
   protected readonly cycleSlots = computed(() => {
     const cycle = this.cycles().find((c) => c.id === this.selectedCycleId());
     if (!cycle) return [];
     return this.slots().filter((s) => s.group_id === cycle.groupId);
+  });
+
+  protected readonly selectedSlotSummary = computed(() => {
+    const cycleId = this.selectedCycleId();
+    const slotId = this.selectedSlotId();
+    if (!cycleId || !slotId) return null;
+    const slot = this.slots().find((s) => s.id === slotId);
+    const installment = Number(slot?.installment ?? 0);
+    const paid = this.payments()
+      .filter((p) => p.cycle_id === cycleId && p.slot_id === slotId)
+      .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+    return {
+      installment,
+      paid,
+      remaining: Math.max(0, installment - paid),
+    };
   });
 
   protected readonly filteredPayments = computed(() => {
@@ -356,6 +397,10 @@ export class PaymentsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadPayments();
+    this.api.get<CycleOption[]>('/cycles').subscribe({
+      next: (rows) => this.cycles.set(Array.isArray(rows) ? rows : []),
+      error: () => {},
+    });
   }
 
   private loadPayments(): void {
